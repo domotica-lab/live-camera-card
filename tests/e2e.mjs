@@ -194,6 +194,20 @@ await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2000);
 check("live thumbnail uses the SD stream", (await page.evaluate(() => window.OPENED)).includes("camera.tapo_sd_stream"));
 
+// Only the video, no thumbnails
+await page.evaluate(() => (window.OPENED = []));
+await mount({ cameras: CAMS, thumbnails: false, thumbnail_refresh: "live" }, 1500);
+check(
+  "thumbnails: false shows only the video",
+  await card((c) => getComputedStyle(c.shadowRoot.querySelector(".strip")).display === "none" && c._active === "camera.portone")
+);
+check("no live thumbnails opened", (await page.evaluate(() => window.OPENED)).length === 1, JSON.stringify(await page.evaluate(() => window.OPENED)));
+check("battery next to the name", await card((c) => /%/.test(c.shadowRoot.querySelector(".pbat").textContent)));
+await mount({ cameras: ["camera.giardino"] });
+check("a single camera hides the thumbnails", await card((c) => getComputedStyle(c.shadowRoot.querySelector(".strip")).display === "none"));
+await mount({ cameras: CAMS });
+check("thumbnails shown by default", await card((c) => getComputedStyle(c.shadowRoot.querySelector(".strip")).display !== "none" && c.shadowRoot.querySelector(".pbat").textContent === ""));
+
 // Visual editor round trip
 const cfg = await page.evaluate(() => {
   const ed = document.createElement("live-camera-card-editor");
@@ -201,6 +215,7 @@ const cfg = await page.evaluate(() => {
   ed._schema();
   const v = ed._formData();
   v.connect_timeout = 45;
+  v.thumbnails = false;
   v.sec_thumbs = { thumbnail_layout: "row" }; // older Home Assistant: nested section
   v["cam_camera.tapo_hd_stream"] = { ...v["cam_camera.tapo_hd_stream"], live_thumbnail: "photo", talk: true, sub_sensors: { battery: "sensor.tapo_battery" } };
   let out = null;
@@ -210,7 +225,7 @@ const cfg = await page.evaluate(() => {
 });
 check(
   "editor writes the options",
-  cfg && cfg.connect_timeout === 45 && cfg.thumbnail_layout === "row" &&
+  cfg && cfg.connect_timeout === 45 && cfg.thumbnails === false && cfg.thumbnail_layout === "row" &&
     !("motion_switch" in cfg) && !("accent_color" in cfg) && !("sec_thumbs" in cfg) &&
     cfg.cameras[0].live_thumbnail === false && cfg.cameras[0].talk === true &&
     cfg.cameras[0].battery === "sensor.tapo_battery" && !("sub_sensors" in cfg.cameras[0]),

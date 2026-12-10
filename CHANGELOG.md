@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- **Solo il video, senza miniature:** nuova opzione `thumbnails: false`
+  (nell'editor: Miniature → "Mostra miniature"). Resta il video grande, con la
+  batteria accanto al nome; nessuna miniatura live viene aperta. Con una sola
+  telecamera le miniature si nascondono da sole.
+- Nell'editor, "Miniature" (la disposizione) si chiama ora "Disposizione".
+
 ## 1.3.1
 
 - **Editor allineato:** gli interruttori stanno uno per riga, con l'interruttore

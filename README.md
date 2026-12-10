@@ -76,6 +76,17 @@ live_position: top-left
 name_position: bottom-left
 ```
 
+Solo il video, senza miniature:
+
+```yaml
+type: custom:live-camera-card
+cameras:
+  - camera.tapo_c410_hd_stream_direct
+```
+
+(con una sola telecamera le miniature spariscono da sole; con più telecamere
+usa `thumbnails: false`, e parte quella di `autoplay`).
+
 ### Opzioni
 
 | Opzione | Predefinito | Cosa fa |
@@ -89,6 +100,7 @@ name_position: bottom-left
 | `muted` | `true` | Audio spento all'avvio. Se cambi l'audio dal pulsante, la scelta viene ricordata su quel dispositivo. |
 | `snapshot` | `true` | Pulsante che salva una foto del video. |
 | `connect_timeout` | `30` | Secondi di attesa prima di dire "Non raggiungibile". |
+| `thumbnails` | `true` | `false` = solo il video, senza miniature sotto (la batteria compare accanto al nome). Con una sola telecamera le miniature si nascondono da sole. |
 | `thumbnail_layout` | `auto` | `grid` (griglia), `row` (fila scorrevole), `auto` (fila scorrevole da 9 telecamere). |
 | `player` | `auto` | `auto` (WebRTC Camera se installata), `webrtc`, `native`. |
 | `mode` | `webrtc,mse` | Protocolli di WebRTC Camera, provati in ordine. |

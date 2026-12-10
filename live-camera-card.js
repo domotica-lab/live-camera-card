@@ -40,12 +40,14 @@
  *                              # playing (0 = only at open); the playing one is live
  *   muted: true                # start muted (default); the last choice is remembered
  *   snapshot: true             # button that saves a photo of the live video
+ *   thumbnails: true           # false: only the video, no thumbnails below
+ *                              # (hidden by itself with a single camera)
  *   thumbnail_layout: auto     # auto (a scrolling row from 9 cameras) | grid | row
  *   player: auto               # auto (WebRTC Camera if installed) | webrtc | native
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.3.1";
+const VERSION = "1.4.0";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -260,6 +262,12 @@ const STYLE = `
     font-size: 14px; font-weight: 500; letter-spacing: 0.1px; white-space: nowrap;
   }
   .pill .pname { overflow: hidden; text-overflow: ellipsis; }
+  /* Only the video: the battery goes next to the name. */
+  .pill .pbat { display: none; gap: 2px; align-items: center; margin-left: 8px; font-size: 13px; }
+  .pill .pbat:empty { display: none !important; }
+  .pill .pbat ha-icon { --mdc-icon-size: 14px; color: #ffd54f; }
+  :host([single]) .pill .pbat { display: inline-flex; }
+  :host([single]) .strip { display: none !important; }
   .tag {
     display: inline-flex; align-items: center; gap: 6px;
     height: 24px; padding: 0 10px; box-sizing: border-box; border-radius: 12px;
@@ -867,7 +875,7 @@ class LiveCameraCard extends HTMLElement {
             <button class="pbtn right" data-dir="right" aria-label="PTZ right"><ha-icon icon="mdi:chevron-right"></ha-icon></button>
             <button class="pbtn down" data-dir="down" aria-label="PTZ down"><ha-icon icon="mdi:chevron-down"></ha-icon></button>
           </div>
-          <div class="pill glass"><span class="pname"></span></div>
+          <div class="pill glass"><span class="pname"></span><span class="pbat"></span></div>
           <div class="ctrls">
             <button class="btn glass talk" title="${this._t("talk")}" aria-label="${this._t("talk")}" hidden><ha-icon icon="mdi:microphone"></ha-icon></button>
             <button class="btn glass ptz" title="PTZ" aria-label="PTZ"><ha-icon icon="mdi:arrow-all"></ha-icon></button>
@@ -957,6 +965,9 @@ class LiveCameraCard extends HTMLElement {
     const cols = row ? 3 : Math.min(4, Math.max(1, parseInt(this._config.columns, 10) || auto));
     this.style.setProperty("--lcc-columns", String(cols));
     this.toggleAttribute("dense", cols >= 3);
+    // Only the video: no thumbnails, or a single camera.
+    this._single = this._config.thumbnails === false || n === 1;
+    this.toggleAttribute("single", this._single);
     this._built = true;
     this._camKey = cams.map((c) => c.entity).join(",");
     if (keep && this._active) {
@@ -1018,7 +1029,7 @@ class LiveCameraCard extends HTMLElement {
 
   /** With `thumbnail_refresh: live`, every camera not in the big view plays muted in its tile. */
   _syncMinis() {
-    const on = this._built && this._visible && document.visibilityState !== "hidden";
+    const on = this._built && !this._single && this._visible && document.visibilityState !== "hidden";
     const want = new Map(); // camera -> entity whose stream plays in the tile
     if (on) {
       for (const cam of this._cameras()) {
@@ -1115,6 +1126,9 @@ class LiveCameraCard extends HTMLElement {
       : "loading";
     viewer.className = `viewer ${state}`;
     root.querySelector(".pname").textContent = cam.name;
+    const pbat = this._single ? this._batteryHtml(cam) : "";
+    const pb = root.querySelector(".pbat");
+    if (pb.innerHTML !== pbat) pb.innerHTML = pbat;
     const tag = root.querySelector(".tag");
     const status = this._status(cam);
     tag.className = `tag glass ${state === "playing" ? "live" : ""}`;
@@ -1681,6 +1695,8 @@ class LiveCameraCard extends HTMLElement {
 
 const EDITOR_LABELS = {
   it: {
+    thumbnails: "Mostra miniature",
+    help_thumbnails: "Spento: solo il video, senza miniature sotto",
     sub_ptz: "Frecce PTZ — vuoto: trovate sul dispositivo",
     sub_sensors: "Sensori e stream miniatura — vuoto: trovati sul dispositivo",
     help_muted: "Puoi sempre accenderlo dal pulsante sul video",
@@ -1746,13 +1762,15 @@ const EDITOR_LABELS = {
     lt_live: "Live",
     lt_photo: "Foto",
     talk: "Parla",
-    thumbnail_layout: "Miniature",
+    thumbnail_layout: "Disposizione",
     layout_auto: "Automatico",
     layout_grid: "Griglia",
     layout_row: "Fila scorrevole",
     help_thumbnail_layout: "Automatico: fila scorrevole da 9 telecamere",
   },
   en: {
+    thumbnails: "Show thumbnails",
+    help_thumbnails: "Off: only the video, no thumbnails below",
     sub_ptz: "PTZ arrows — empty: found on the device",
     sub_sensors: "Sensors and thumbnail stream — empty: found on the device",
     help_muted: "You can always turn it on from the button on the video",
@@ -1818,13 +1836,15 @@ const EDITOR_LABELS = {
     lt_live: "Live",
     lt_photo: "Photo",
     talk: "Talk",
-    thumbnail_layout: "Thumbnails",
+    thumbnail_layout: "Layout",
     layout_auto: "Automatic",
     layout_grid: "Grid",
     layout_row: "Scrolling row",
     help_thumbnail_layout: "Automatic: scrolling row from 9 cameras",
   },
   de: {
+    "thumbnails": "Vorschaubilder zeigen",
+    "help_thumbnails": "Aus: nur das Video, ohne Vorschaubilder",
     "sub_ptz": "PTZ-Pfeile — leer: am Gerät gefunden",
     "sub_sensors": "Sensoren und Vorschau-Stream — leer: am Gerät gefunden",
     "help_muted": "Über die Taste im Video jederzeit einschaltbar",
@@ -1886,13 +1906,15 @@ const EDITOR_LABELS = {
     "lt_live": "Live",
     "lt_photo": "Foto",
     "talk": "Sprechen",
-    "thumbnail_layout": "Vorschaubilder",
+    "thumbnail_layout": "Anordnung",
     "layout_auto": "Automatisch",
     "layout_grid": "Raster",
     "layout_row": "Scrollende Reihe",
     "help_thumbnail_layout": "Automatisch: scrollende Reihe ab 9 Kameras",
   },
   fr: {
+    "thumbnails": "Afficher les vignettes",
+    "help_thumbnails": "Désactivé : seulement la vidéo, sans vignettes",
     "sub_ptz": "Flèches PTZ — vide : trouvées sur l'appareil",
     "sub_sensors": "Capteurs et flux miniature — vide : trouvés sur l'appareil",
     "help_muted": "Réactivable à tout moment avec le bouton sur la vidéo",
@@ -1954,13 +1976,15 @@ const EDITOR_LABELS = {
     "lt_live": "Direct",
     "lt_photo": "Photo",
     "talk": "Parler",
-    "thumbnail_layout": "Vignettes",
+    "thumbnail_layout": "Disposition",
     "layout_auto": "Automatique",
     "layout_grid": "Grille",
     "layout_row": "Rangée défilante",
     "help_thumbnail_layout": "Automatique : rangée défilante dès 9 caméras",
   },
   es: {
+    "thumbnails": "Mostrar miniaturas",
+    "help_thumbnails": "Apagado: solo el vídeo, sin miniaturas",
     "sub_ptz": "Flechas PTZ — vacío: encontradas en el dispositivo",
     "sub_sensors": "Sensores y stream de miniatura — vacío: encontrados en el dispositivo",
     "help_muted": "Siempre puedes activarlo con el botón del vídeo",
@@ -2022,7 +2046,7 @@ const EDITOR_LABELS = {
     "lt_live": "En vivo",
     "lt_photo": "Foto",
     "talk": "Hablar",
-    "thumbnail_layout": "Miniaturas",
+    "thumbnail_layout": "Disposición",
     "layout_auto": "Automático",
     "layout_grid": "Cuadrícula",
     "layout_row": "Fila desplazable",
@@ -2167,6 +2191,8 @@ class LiveCameraCardEditor extends HTMLElement {
         ...(c.autoplay === false ? [] : [{ name: "autoplay", selector: { entity: { filter } } }]),
       ], true),
       this._section("sec_thumbs", "mdi:view-grid-outline", [
+        { name: "thumbnails", selector: { boolean: {} } },
+        ...(c.thumbnails === false ? [] : [
         { name: "live_thumbs", selector: { boolean: {} } },
         {
           type: "grid",
@@ -2187,6 +2213,7 @@ class LiveCameraCardEditor extends HTMLElement {
             { name: "thumbnail_layout", selector: this._select(["auto", "grid", "row"], (v) => this._l(`layout_${v}`)) },
           ],
         },
+        ]),
       ]),
       this._section("sec_labels", "mdi:label-outline", [
         {
@@ -2230,6 +2257,7 @@ class LiveCameraCardEditor extends HTMLElement {
       mode: c.mode || "webrtc,mse",
       connect_timeout: Number(c.connect_timeout) > 0 ? Number(c.connect_timeout) : 30,
       columns: parseInt(c.columns, 10) ? String(parseInt(c.columns, 10)) : "auto",
+      thumbnails: c.thumbnails !== false,
       thumbnail_layout: ["grid", "row"].includes(c.thumbnail_layout) ? c.thumbnail_layout : "auto",
       snapshot: c.snapshot !== false,
       live_position: POSITIONS.includes(c.live_position) ? c.live_position : DEFAULT_LIVE,
@@ -2374,6 +2402,8 @@ class LiveCameraCardEditor extends HTMLElement {
     else delete config.connect_timeout;
     if (value.snapshot === false) config.snapshot = false;
     else delete config.snapshot;
+    if (value.thumbnails === false) config.thumbnails = false;
+    else delete config.thumbnails;
     if (value.thumbnail_layout && value.thumbnail_layout !== "auto") config.thumbnail_layout = value.thumbnail_layout;
     else delete config.thumbnail_layout;
     // Options that no longer exist.
