@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.8";
+const VERSION = "1.5.0";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -220,6 +220,9 @@ const STYLE = `
     transition: opacity 0.35s ease, filter 0.35s ease;
   }
   .viewer.loading .still, .viewer.stopped .still { filter: brightness(0.7); }
+  /* A live thumbnail moved up while the full-quality stream connects. */
+  .preview { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+  .preview > * { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; }
   .viewer.playing .still { opacity: 0; }
   .center {
     position: absolute; inset: 0; z-index: 2;
@@ -871,6 +874,7 @@ class LiveCameraCard extends HTMLElement {
       <ha-card><div class="body">
         <div class="viewer">
           <img class="still" alt="" hidden>
+          <div class="preview"></div>
           <div class="player"></div>
           <div class="center"></div>
           <div class="slot top-left"></div><div class="slot top-center"></div><div class="slot top-right"></div>
@@ -1208,9 +1212,10 @@ class LiveCameraCard extends HTMLElement {
     if (pb.innerHTML !== pbat) pb.innerHTML = pbat;
     const tag = root.querySelector(".tag");
     const status = this._status(cam);
-    tag.className = `tag glass ${state === "playing" ? "live" : ""}`;
+    const previewing = state === "loading" && !!this._previewEl && !this._stalled;
+    tag.className = `tag glass ${state === "playing" || previewing ? "live" : ""}`;
     tag.textContent =
-      state === "playing"
+      state === "playing" || previewing
         ? this._t("live")
         : state === "loading"
         ? this._t(this._reconnecting || this._stalled || this._connWait ? "reconnecting" : "loading")
@@ -1341,6 +1346,13 @@ class LiveCameraCard extends HTMLElement {
   async _play(entity, keep = false) {
     // keep: reopen the same camera (frozen picture, talk on/off).
     if (this._active === entity && !keep) return;
+    // An always-on camera whose live thumbnail is running: that video moves
+    // up at once (same stream, nothing to reconnect) and stays until the
+    // full-quality stream is ready. Battery cameras have no live thumbnail
+    // and keep the one-stream-at-a-time switch.
+    const mini = !keep && this._minis[entity];
+    const preview = mini && mini._lccOk ? mini : null;
+    if (preview) delete this._minis[entity];
     const talking = keep && this._talking;
     const reconnecting = keep;
     if (!keep) this._attempts = 1;
@@ -1358,6 +1370,10 @@ class LiveCameraCard extends HTMLElement {
     this._lastProgress = Date.now();
     this._lastTime = -1;
     this._resetZoom();
+    if (preview) {
+      this._previewEl = preview;
+      this.shadowRoot.querySelector(".preview").appendChild(preview);
+    }
     if (this._built) this._update();
     const token = (this._token = (this._token || 0) + 1);
     let el;
@@ -1459,6 +1475,7 @@ class LiveCameraCard extends HTMLElement {
           if (playing) {
             this._everPlayed = true;
             this._attempts = 1;
+            this._dropPreview();
           }
         }
       }
@@ -1808,6 +1825,12 @@ class LiveCameraCard extends HTMLElement {
     el.remove();
   }
 
+  _dropPreview() {
+    if (!this._previewEl) return;
+    this._dispose(this._previewEl);
+    this._previewEl = null;
+  }
+
   /** quiet: a new camera opens right away, so don't redraw in between. */
   _stop(quiet = false) {
     this._token = (this._token || 0) + 1;
@@ -1816,6 +1839,7 @@ class LiveCameraCard extends HTMLElement {
     }
     this._dispose(this._player);
     this._player = null;
+    this._dropPreview();
     this._playing = false;
     this._stalled = false;
     this._talking = false;

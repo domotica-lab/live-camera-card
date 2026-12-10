@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0
+
+- **Cambio istantaneo tra telecamere sempre accese:** se la telecamera che
+  tocchi ha la miniatura live in corso, quel video sale subito nel riquadro
+  grande (è lo stesso stream, niente da ricollegare), con l'etichetta LIVE.
+  Intanto si collega lo stream in alta qualità con l'audio, che prende il
+  posto della miniatura appena è pronto. Niente più "Collegamento…" e
+  schermo fermo nel cambio.
+- Le telecamere senza miniatura live (per esempio quelle a batteria, con
+  `live_thumbnail: false`) cambiano come prima: un solo stream alla volta, per
+  preservare la batteria.
+
 ## 1.4.8
 
 - **Niente più riquadri grigi all'apertura del pop-up:** la card salva sul

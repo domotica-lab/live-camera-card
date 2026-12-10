@@ -37,6 +37,14 @@ customElements.define("webrtc-camera", class extends HTMLElement {
   setConfig(c) { this.c = c; }
   set hass(h) {}
   connectedCallback() {
+    // Like the real one: moved in the page (removed and added back within
+    // DISCONNECT_TIMEOUT), the stream carries on.
+    if (this.closing) {
+      clearTimeout(this.closing);
+      this.closing = null;
+      return;
+    }
+    if (this.querySelector("video") || this.t) return;
     this.style.cssText = "display:block;position:absolute;inset:0";
     const id = this.c.entity.split(".")[1];
     window.OPENED.push(this.c.entity);
@@ -61,10 +69,18 @@ customElements.define("webrtc-camera", class extends HTMLElement {
       v.style.cssText = "width:100%;height:100%;display:block";
       v.srcObject = canvasFor(id).captureStream(15);
       this.appendChild(v); v.play().catch(() => {});
-    }, 300);
+    }, (window.SLOW || {})[id] || 300);
   }
   disconnectedCallback() {
+    const wait = "DISCONNECT_TIMEOUT" in this ? this.DISCONNECT_TIMEOUT : 5000;
+    this.closing = setTimeout(() => this.close(), wait);
+    if (!wait) this.close();
+  }
+  close() {
+    clearTimeout(this.closing);
+    this.closing = null;
     clearTimeout(this.t);
+    this.t = null;
     const v = this.querySelector("video");
     if (v && v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop());
     this.innerHTML = "";

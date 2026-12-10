@@ -255,6 +255,20 @@ await page.reload();
 await mount({ cameras: CAMS, autoplay: false }, 300);
 check("last frames survive a reload", await card((c) => !!(c._frames["camera.portone"] && c._frames["camera.portone"].url.startsWith("data:image/jpeg"))));
 
+// Always-on cameras with live thumbnails: switching is instant
+await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 3500);
+await page.evaluate(() => (window.SLOW = { giardino: 3000 }));
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
+await sleep(400);
+check("live thumbnail moves up at once", await card((c) => {
+  const p = c.shadowRoot.querySelector(".preview > *");
+  const v = p && c._video(p);
+  return !!v && !v.paused && v.readyState >= 2 && c.shadowRoot.querySelector(".tag").textContent === "Live";
+}));
+await sleep(3500);
+check("then the full stream takes over", await card((c) => !c.shadowRoot.querySelector(".preview > *") && c._playing && c._active === "camera.giardino"));
+await page.evaluate(() => (window.SLOW = {}));
+
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnails: false, thumbnail_refresh: "live" }, 1500);
