@@ -46,11 +46,9 @@ const box = await card((c) => {
 });
 check("thumbnails stay inside the card", box.sl >= box.hl - 0.5 && box.sr <= box.hr + 0.5, JSON.stringify(box));
 check(
-  "status dot only on sleeping-capable cameras, not on the one on screen",
-  await card((c) => {
-    const d = [...c.shadowRoot.querySelectorAll(".tile .dot")].map((x) => x.hidden);
-    return d[0] === true && d[1] === false && d[2] === true; // portone on screen, giardino battery, tapo wired
-  })
+  "status dot on every tile, red on the one on screen",
+  await card((c) => [...c.shadowRoot.querySelectorAll(".tile .dot")].every((x) => !x.hidden) &&
+    getComputedStyle(c.shadowRoot.querySelector(".tile.active .dot")).animationName === "blink")
 );
 check("charging bolt on the battery", await card((c) => c.shadowRoot.querySelector(".tbat").innerHTML.includes("lightning")));
 

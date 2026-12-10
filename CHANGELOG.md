@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.5
+
+- **Torna il pallino di stato su tutte le miniature**, com'era prima della
+  1.4.3: verde = collegata, rosso lampeggiante = quella in onda, rosso fisso =
+  non raggiungibile, vuoto = addormentata (telecamere a batteria).
+
 ## 1.4.4
 
 - **Miniature live che si bloccavano:** una miniatura partita e poi ferma

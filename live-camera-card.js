@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.4";
+const VERSION = "1.4.5";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -341,6 +341,11 @@ const STYLE = `
   .dot.on, .dot.na { border: none; }
   .dot.on { background: #4ade80; box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.25); }
   .dot.na { background: #ff5a52; }
+  /* The camera on screen: a red live dot, like the LIVE tag. */
+  .tile.active .dot {
+    border: none; background: var(--lcc-live); box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.3);
+    animation: blink 2s ease-in-out infinite;
+  }
 
   /* Exactly as wide as the live view: nothing sticks out of the card. */
   .strip {
@@ -420,7 +425,7 @@ const STYLE = `
   :host([dense]) .tbat { font-size: 10.5px; }
   .message { padding: 4px; color: var(--secondary-text-color); }
   @media (prefers-reduced-motion: reduce) {
-    .tag.live::before, .tile.motion .thumb::after { animation: none; }
+    .tag.live::before, .tile.active .dot, .tile.motion .thumb::after { animation: none; }
     .viewer.zoom-anim .player, .viewer.zoom-anim .still { transition: none; }
   }
 `;
@@ -1010,10 +1015,6 @@ class LiveCameraCard extends HTMLElement {
       tile.querySelector(".name").textContent = cam.name;
       const dot = tile.querySelector(".dot");
       dot.className = `dot ${status}`;
-      // Only where it says something: cameras that can sleep (a connection
-      // sensor, e.g. battery cameras) or that are offline. Not on the camera on
-      // screen: its ring already says so.
-      dot.hidden = active || (!this._state(cam.connected) && status !== "na");
       dot.title = this._t(status === "on" ? "awake" : status === "off" ? "asleep" : "unavailable");
       tile.querySelector(".tbat").innerHTML = this._batteryHtml(cam);
       // No picture because of privacy mode: say so, instead of a blank camera.
