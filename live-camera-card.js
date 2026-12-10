@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.6.7";
+const VERSION = "1.6.8";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1124,6 +1124,24 @@ class LiveCameraCard extends HTMLElement {
     if (log.length > 8) log.shift();
   }
 
+  /**
+   * WebRTC Camera set up but unable to serve the camera (its go2rtc doesn't
+   * know the stream): Home Assistant's own player takes over for this page.
+   */
+  _checkWebrtc(el) {
+    if (this._noWebrtc || !el || el.tagName !== "WEBRTC-CAMERA") return false;
+    const q = (s) => (el.querySelector(s) && el.querySelector(s).innerText.trim()) || "";
+    if (q(".mode") !== "error" || !/stream not found|not found/i.test(q(".status"))) return false;
+    this._noWebrtc = true;
+    this._dbg(`WebRTC Camera: '${q(".status")}', using Home Assistant's player`);
+    console.warn("live-camera-card: WebRTC Camera can't open the stream (" + q(".status") + "): using Home Assistant's player");
+    this._clearMinis();
+    this._miniFail = {};
+    if (this._active) this._play(this._active, true);
+    this._syncMinis();
+    return true;
+  }
+
   /** One line on a player: WebRTC Camera's own mode/status, then the video. */
   _dbgEl(el) {
     if (!el) return "-";
@@ -1165,6 +1183,7 @@ class LiveCameraCard extends HTMLElement {
   _checkMinis() {
     const now = Date.now();
     for (const [id, el] of Object.entries(this._minis)) {
+      if (this._checkWebrtc(el)) return;
       const v = this._video(el);
       if (v) {
         const poster = v.getAttribute("poster");
@@ -1414,6 +1433,7 @@ class LiveCameraCard extends HTMLElement {
   // ---------- player ----------
 
   _usesWebrtc() {
+    if (this._noWebrtc) return false;
     const p = this._config.player;
     if (p === "native") return false;
     if (p === "webrtc") return true;
@@ -1544,6 +1564,7 @@ class LiveCameraCard extends HTMLElement {
   _watchPlaying(el, token) {
     const check = () => {
       if (token !== this._token) return;
+      if (this._checkWebrtc(el)) return;
       const v = this._video(el);
       let playing = false;
       const now = Date.now();

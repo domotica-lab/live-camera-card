@@ -288,6 +288,18 @@ await sleep(2000);
 check("swap: no new connection", (await page.evaluate(() => window.OPENED)).length === 0, JSON.stringify(await page.evaluate(() => window.OPENED)));
 check("swap: one big video", await card((c) => c.shadowRoot.querySelectorAll(".player > *").length === 1));
 
+// WebRTC Camera installed but its go2rtc doesn't know the streams: Home Assistant's player takes over
+await page.evaluate(() => { window.NOTFOUND = true; window.NATIVE = []; });
+await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 4000);
+check("stream not found: Home Assistant's player takes over", await card((c) =>
+  c._noWebrtc && c._player && c._player.tagName !== "WEBRTC-CAMERA" && c.shadowRoot.querySelector(".tag").textContent === "Live"));
+check("stream not found: live thumbnails with Home Assistant's player", await card((c) =>
+  Object.values(c._minis).length === 2 && Object.values(c._minis).every((m) => m.tagName !== "WEBRTC-CAMERA" && m._lccOk)));
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
+await sleep(1500);
+check("stream not found: switching still works", await card((c) => c._active === "camera.giardino" && c.shadowRoot.querySelector(".tag").textContent === "Live"));
+await page.evaluate(() => { window.NOTFOUND = false; });
+
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnails: false, thumbnail_refresh: "live" }, 1500);

@@ -33,6 +33,22 @@ function canvasFor(id) {
 }
 window.OPENED = [];
 window.DEAD = [];
+// Home Assistant's own player (picture-entity, live), used without WebRTC Camera.
+window.NATIVE = [];
+window.loadCardHelpers = async () => ({
+  createCardElement: async (c) => {
+    const el = document.createElement("div");
+    const id = c.entity.split(".")[1];
+    window.NATIVE.push(c.entity);
+    const v = document.createElement("video");
+    v.muted = true; v.autoplay = true; v.playsInline = true;
+    v.style.cssText = "width:100%;height:100%;display:block";
+    v.srcObject = canvasFor(id).captureStream(15);
+    el.appendChild(v);
+    setTimeout(() => v.play().catch(() => {}), 0);
+    return el;
+  },
+});
 customElements.define("webrtc-camera", class extends HTMLElement {
   setConfig(c) { this.c = c; }
   set hass(h) {}
@@ -53,6 +69,11 @@ customElements.define("webrtc-camera", class extends HTMLElement {
     pv.setAttribute("poster", "data:image/png;base64,iVBORw0KGgo=");
     this.appendChild(pv);
     if (window.DEAD.includes(id)) return;
+    // Like the real one when its go2rtc doesn't know the stream.
+    if (window.NOTFOUND) {
+      this.innerHTML = '<div class="mode">error</div><div class="status">mse: stream not found</div>';
+      return;
+    }
     // Like the real one: under `intersection` (default 0.75) of it on screen, the stream stops.
     const th = this.c.intersection === 0 ? 0 : this.c.intersection || 0.75;
     if (th && !this.io) {

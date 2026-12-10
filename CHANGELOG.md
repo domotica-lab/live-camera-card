@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.8
+
+- Se WebRTC Camera è installata ma il suo go2rtc non conosce lo stream (`stream not found`), la card passa da sola al lettore di Home Assistant invece di restare su "Riconnessione…". Il pannello `debug` lo segnala.
+
 ## 1.6.7
 
 - Senza WebRTC Camera: le miniature e il video grande non mostrano più la cornice della card di Home Assistant (bordo chiaro, angoli interni) e il video riempie tutto il riquadro.
