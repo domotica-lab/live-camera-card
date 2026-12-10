@@ -15,6 +15,22 @@ jobs:
       - name: The card parses
         run: node --check live-camera-card.js
 
+  # The card in a real browser against a stand-in Home Assistant
+  # (tests/harness.html): autoplay, switching, thumbnails, PTZ, zoom, editor…
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: node tests/e2e.mjs
+
   hacs:
     runs-on: ubuntu-latest
     steps:

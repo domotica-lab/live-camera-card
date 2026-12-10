@@ -1,0 +1,148 @@
+// End-to-end checks of the card in a real browser, against a stand-in
+// Home Assistant (tests/harness.html). Run: node tests/e2e.mjs
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+
+// require() so a globally installed Playwright (NODE_PATH) works too.
+const { chromium } = createRequire(import.meta.url)("playwright");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const url = pathToFileURL(path.join(here, "harness.html")).href;
+const CAMS = ["camera.portone", "camera.giardino", "camera.tapo_hd_stream"];
+
+let failed = 0;
+const check = (name, ok, detail = "") => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? " — " + detail : ""}`);
+  if (!ok) failed++;
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 480, height: 900 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+const card = (fn, arg) =>
+  page.evaluate(
+    ([src, a]) => new Function("card", "a", `return (${src})(card, a)`)(document.querySelector("live-camera-card"), a),
+    [fn.toString(), arg]
+  );
+const mount = async (config, wait = 1500) => {
+  await page.evaluate((c) => window.mount(c), config);
+  await sleep(wait);
+};
+
+await page.goto(url);
+
+// Autoplay, tiles, layout
+await mount({ cameras: CAMS });
+check("plays the first camera", (await card((c) => c._active)) === "camera.portone");
+check("shows LIVE", (await card((c) => c.shadowRoot.querySelector(".tag").textContent)) === "Live");
+check("one tile per camera", (await card((c) => c.shadowRoot.querySelectorAll(".tile").length)) === 3);
+const box = await card((c) => {
+  const r = (e) => e.getBoundingClientRect();
+  const h = r(c), s = r(c.shadowRoot.querySelector(".strip"));
+  return { hl: h.left, hr: h.right, sl: s.left, sr: s.right };
+});
+check("thumbnails stay inside the card", box.sl >= box.hl - 0.5 && box.sr <= box.hr + 0.5, JSON.stringify(box));
+check("charging bolt on the battery", await card((c) => c.shadowRoot.querySelector(".tbat").innerHTML.includes("lightning")));
+
+// Switching: one stream at a time
+await page.evaluate(() => (window.OPENED = []));
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
+await sleep(1200);
+check("tap switches camera", (await card((c) => c._active)) === "camera.giardino");
+check("only one player", (await card((c) => c.shadowRoot.querySelectorAll(".player > *").length)) === 1);
+
+// Motion
+await page.evaluate(() => window.setState("binary_sensor.tapo_motion", "on"));
+await sleep(100);
+check("motion highlights the tile", await card((c) => c.shadowRoot.querySelectorAll(".tile")[2].classList.contains("motion")));
+await page.evaluate(() => window.setState("binary_sensor.tapo_motion", "off"));
+
+// PTZ: hold to move, positions
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[2].click());
+await sleep(1200);
+await card((c) => c.shadowRoot.querySelector(".ptz").click());
+await sleep(100);
+await page.evaluate(() => (window.CALLS = []));
+const arrow = await page.evaluateHandle(() => document.querySelector("live-camera-card").shadowRoot.querySelector(".pbtn.right"));
+const ab = await arrow.boundingBox();
+await page.mouse.move(ab.x + 5, ab.y + 5);
+await page.mouse.down();
+await sleep(1300);
+await page.mouse.up();
+const presses = await page.evaluate(() => window.CALLS.filter((c) => c.includes("move_right")).length);
+check("holding an arrow keeps moving", presses >= 3, `${presses} presses`);
+await card((c) => c.shadowRoot.querySelector(".pbtn.home").click());
+await sleep(100);
+await card((c) => c.shadowRoot.querySelectorAll(".plist button")[1].click());
+check(
+  "PTZ position selected",
+  (await page.evaluate(() => window.CALLS)).includes("select.select_option:select.tapo_move_to_preset=Sofa")
+);
+
+// Zoom with the mouse wheel; no swipe
+const vb = await card((c) => {
+  const r = c.shadowRoot.querySelector(".viewer").getBoundingClientRect();
+  return { x: r.x, y: r.y, w: r.width, h: r.height };
+});
+await page.mouse.move(vb.x + 100, vb.y + 60);
+await page.mouse.wheel(0, -400);
+await sleep(100);
+check("wheel zooms in", (await card((c) => c._zoom.z)) > 1.2);
+await page.mouse.wheel(0, 3000);
+await sleep(100);
+check("wheel zooms back out", (await card((c) => c._zoom.z)) === 1);
+const before = await card((c) => c._active);
+await page.mouse.move(vb.x + vb.w - 40, vb.y + 60);
+await page.mouse.down();
+await page.mouse.move(vb.x + 40, vb.y + 60, { steps: 5 });
+await page.mouse.up();
+await sleep(300);
+check("dragging sideways does not change camera", (await card((c) => c._active)) === before);
+
+// Unreachable camera
+await page.evaluate(() => (window.DEAD = ["giardino"]));
+await mount({ cameras: CAMS, autoplay: "camera.giardino", connect_timeout: 2 }, 3500);
+check("unreachable camera says so", (await card((c) => c.shadowRoot.querySelector(".tag").textContent)) === "Unreachable");
+await page.evaluate(() => (window.DEAD = []));
+
+// Link from a notification
+await page.goto(url + "?camera=tapo_hd_stream");
+await mount({ cameras: CAMS });
+check("?camera= opens that camera", (await card((c) => c._active)) === "camera.tapo_hd_stream");
+
+// Live thumbnails use the SD stream
+await page.goto(url);
+await page.evaluate(() => (window.OPENED = []));
+await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2000);
+check("live thumbnail uses the SD stream", (await page.evaluate(() => window.OPENED)).includes("camera.tapo_sd_stream"));
+
+// Visual editor round trip
+const cfg = await page.evaluate(() => {
+  const ed = document.createElement("live-camera-card-editor");
+  ed.setConfig({ cameras: ["camera.tapo_hd_stream"] });
+  const v = ed._formData();
+  v.motion_switch = true;
+  v.thumbnail_layout = "row";
+  v["cam_camera.tapo_hd_stream"] = { ...v["cam_camera.tapo_hd_stream"], live_thumbnail: "photo", talk: true };
+  let out = null;
+  ed.addEventListener("config-changed", (e) => (out = e.detail.config));
+  ed._changed(v);
+  return out;
+});
+check(
+  "editor writes the options",
+  cfg && cfg.motion_switch === true && cfg.thumbnail_layout === "row" &&
+    cfg.cameras[0].live_thumbnail === false && cfg.cameras[0].talk === true,
+  JSON.stringify(cfg)
+);
+
+check("no errors in the page", errors.length === 0, errors.join(" | "));
+await browser.close();
+if (failed) {
+  console.log(`\n${failed} check(s) failed`);
+  process.exit(1);
+}
+console.log("\nall checks passed");

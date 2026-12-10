@@ -1,0 +1,111 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Live Camera Card test harness</title>
+<style>body { margin: 0; padding: 16px; width: 448px; background: #111; }</style>
+</head>
+<body>
+<div id="slot"></div>
+<script>
+// Stand-ins for Home Assistant's elements: enough for the card to render.
+customElements.define("ha-icon", class extends HTMLElement {});
+customElements.define("ha-card", class extends HTMLElement {
+  connectedCallback() { this.style.display = "block"; }
+});
+
+// One coloured canvas per camera; WebRTC Camera plays its stream.
+const canvases = {};
+function canvasFor(id) {
+  if (!canvases[id]) {
+    const c = document.createElement("canvas");
+    c.width = 320; c.height = 180;
+    canvases[id] = c;
+    let hue = Object.keys(canvases).length * 90;
+    (function paint() {
+      const g = c.getContext("2d");
+      g.fillStyle = `hsl(${hue % 360}, 50%, 40%)`; g.fillRect(0, 0, 320, 180);
+      g.fillStyle = "#fff"; g.font = "20px sans-serif"; g.fillText(id + " " + Date.now() % 10000, 10, 30);
+      hue += 1; requestAnimationFrame(paint);
+    })();
+  }
+  return canvases[id];
+}
+window.OPENED = [];
+window.DEAD = [];
+customElements.define("webrtc-camera", class extends HTMLElement {
+  setConfig(c) { this.c = c; }
+  set hass(h) {}
+  connectedCallback() {
+    this.style.cssText = "display:block;position:absolute;inset:0";
+    const id = this.c.entity.split(".")[1];
+    window.OPENED.push(this.c.entity);
+    if (window.DEAD.includes(id)) return;
+    this.t = setTimeout(() => {
+      const v = document.createElement("video");
+      v.muted = true; v.autoplay = true; v.playsInline = true;
+      v.style.cssText = "width:100%;height:100%;display:block";
+      v.srcObject = canvasFor(id).captureStream(15);
+      this.appendChild(v); v.play().catch(() => {});
+    }, 300);
+  }
+  disconnectedCallback() {
+    clearTimeout(this.t);
+    const v = this.querySelector("video");
+    if (v && v.srcObject) v.srcObject.getTracks().forEach((t) => t.stop());
+    this.innerHTML = "";
+  }
+});
+
+// A small house: two battery cameras (Neolink Local style) and a PTZ camera (Tapo style).
+const states = {}, entities = {};
+const add = (id, state, attributes, reg) => {
+  states[id] = { entity_id: id, state, attributes };
+  entities[id] = { entity_id: id, ...(reg || {}) };
+};
+const pic = (id) => canvasFor(id).toDataURL("image/jpeg", 0.6);
+for (const [id, name, bat] of [["portone", "Portone", 87], ["giardino", "Giardino", 100]]) {
+  const d = { device_id: "dev_" + id };
+  add("camera." + id, "idle", { friendly_name: name, entity_picture: pic(id) }, d);
+  add(`sensor.${id}_battery`, String(bat), { device_class: "battery" }, d);
+  add(`binary_sensor.${id}_charging`, id === "portone" ? "on" : "off", { device_class: "battery_charging" }, d);
+  add(`binary_sensor.${id}_connected`, "on", { device_class: "connectivity" }, { ...d, translation_key: "connected" });
+}
+const t = { device_id: "dev_tapo" };
+add("camera.tapo_hd_stream", "idle", { friendly_name: "Tapo", entity_picture: pic("tapo_hd_stream") }, t);
+add("camera.tapo_sd_stream", "idle", { friendly_name: "Tapo SD", entity_picture: pic("tapo_sd_stream") }, t);
+add("binary_sensor.tapo_motion", "off", { device_class: "motion" }, t);
+add("select.tapo_move_to_preset", "Door", { options: ["Door", "Sofa"] }, t);
+for (const d of ["left", "right", "up", "down"]) add(`button.tapo_move_${d}`, "unknown", {}, t);
+add("switch.tapo_privacy", "off", { friendly_name: "Privacy" }, t);
+
+window.CALLS = [];
+function makeHass() {
+  return { language: "en", states: { ...states }, entities, callService };
+}
+function callService(domain, service, data) {
+  window.CALLS.push(`${domain}.${service}:${data.entity_id}${data.option ? "=" + data.option : ""}`);
+  if (service === "toggle") setState(data.entity_id, states[data.entity_id].state === "on" ? "off" : "on");
+  if (service === "select_option") setState(data.entity_id, data.option);
+  return Promise.resolve();
+}
+function setState(id, state) {
+  states[id] = { ...states[id], state };
+  const card = document.querySelector("live-camera-card");
+  if (card) card.hass = makeHass();
+}
+window.setState = setState;
+window.makeHass = makeHass;
+window.mount = (config) => {
+  const slot = document.getElementById("slot");
+  slot.innerHTML = "";
+  const card = document.createElement("live-camera-card");
+  card.setConfig(config);
+  slot.appendChild(card);
+  card.hass = makeHass();
+  return card;
+};
+</script>
+<script src="../live-camera-card.js"></script>
+</body>
+</html>

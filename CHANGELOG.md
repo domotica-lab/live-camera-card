@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.2.0
+
+### Novità
+
+- **Zoom con la rotella del mouse**, centrato dove punti. Pizzico più
+  affidabile sul telefono: non viene più scambiato per lo scorrimento della
+  pagina.
+- **PTZ tenendo premuto:** la telecamera continua a muoversi finché tieni
+  premuta la freccia.
+- **Posizioni PTZ salvate:** la stella al centro delle frecce apre l'elenco
+  (entità `select` trovata sul dispositivo, es. Tapo "Move to preset").
+- **Schermo intero completo:** immagine intera e tutte le telecamere in fila
+  sotto, da cui cambiare senza uscire.
+- **Finestra mobile** (picture-in-picture) e **Registrazioni**
+  (`recordings:`), nel nuovo menu ⋯ insieme alla foto.
+- **Apri una telecamera da un link** o da una notifica: `?camera=` nell'indirizzo.
+- **Colori personalizzabili:** `accent_color`, `motion_color`, `live_color`.
+- **Fila scorrevole** per tante telecamere (`thumbnail_layout`, automatica da 9).
+- **Tedesco, francese e spagnolo**, oltre a italiano e inglese.
+- **Test automatici nel browser** a ogni modifica; la release parte solo se
+  passano.
+
+### Modifiche
+
+- Tolto lo scorrimento laterale sul video per cambiare telecamera.
+
 ## 1.1.3
 
 - Le release vengono create solo dopo che il controllo di HACS è passato su

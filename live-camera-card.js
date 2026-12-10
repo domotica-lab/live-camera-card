@@ -24,6 +24,8 @@
  *       thumbnail_entity: camera.giardino_sd   # lighter stream for the thumbnail
  *       live_thumbnail: false                  # override thumbnail_refresh: live
  *       talk: true                             # push-to-talk button (WebRTC)
+ *       presets: select.giardino_ptz_preset    # PTZ positions (found if omitted)
+ *       recordings: /media-browser/browser     # "Recordings" button: opens this page
  *       controls:                              # buttons on the video
  *         - light.giardino_faro
  *         - entity: switch.giardino_privacy
@@ -41,11 +43,18 @@
  *   muted: true                # start muted (default); the last choice is remembered
  *   motion_switch: false       # show a camera by itself when it detects motion
  *   snapshot: true             # button that saves a photo of the live video
+ *   thumbnail_layout: auto     # auto (a scrolling row from 9 cameras) | grid | row
+ *   accent_color: ""           # selection ring (default: the theme's primary colour)
+ *   motion_color: ""           # motion glow (default: amber)
+ *   live_color: ""             # LIVE tag (default: red)
+ *
+ * Open a camera from a link (e.g. a notification): add ?camera=<entity or name>
+ * to the dashboard URL, e.g. /lovelace/0?camera=camera.portone#telecamere
  *   player: auto               # auto (WebRTC Camera if installed) | webrtc | native
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.1.3";
+const VERSION = "1.2.0";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -75,6 +84,10 @@ const STRINGS = {
     charging: "In carica",
     motion: "Movimento",
     battery: "Batteria",
+    more: "Altro",
+    pip: "Finestra mobile",
+    recordings: "Registrazioni",
+    presets: "Posizioni",
   },
   en: {
     play: "Watch",
@@ -96,11 +109,95 @@ const STRINGS = {
     charging: "Charging",
     motion: "Motion",
     battery: "Battery",
+    more: "More",
+    pip: "Picture in picture",
+    recordings: "Recordings",
+    presets: "Positions",
+  },
+  de: {
+    "play": "Ansehen",
+    "awake": "Verbunden",
+    "asleep": "Standby",
+    "unavailable": "Nicht verfügbar",
+    "live": "Live",
+    "noImage": "Noch kein Bild",
+    "stop": "Schließen",
+    "mute": "Ton",
+    "fullscreen": "Vollbild",
+    "none": "Keine Kamera gefunden",
+    "loading": "Verbinde…",
+    "stopped": "Pausiert",
+    "failed": "Nicht erreichbar",
+    "reconnecting": "Verbinde neu…",
+    "talk": "Sprechen",
+    "snapshot": "Foto",
+    "charging": "Lädt",
+    "motion": "Bewegung",
+    "battery": "Akku",
+    "more": "Mehr",
+    "pip": "Bild-in-Bild",
+    "recordings": "Aufnahmen",
+    "presets": "Positionen",
+  },
+  fr: {
+    "play": "Regarder",
+    "awake": "Connectée",
+    "asleep": "En veille",
+    "unavailable": "Indisponible",
+    "live": "Direct",
+    "noImage": "Pas encore d'image",
+    "stop": "Fermer",
+    "mute": "Son",
+    "fullscreen": "Plein écran",
+    "none": "Aucune caméra trouvée",
+    "loading": "Connexion…",
+    "stopped": "En pause",
+    "failed": "Injoignable",
+    "reconnecting": "Reconnexion…",
+    "talk": "Parler",
+    "snapshot": "Photo",
+    "charging": "En charge",
+    "motion": "Mouvement",
+    "battery": "Batterie",
+    "more": "Plus",
+    "pip": "Image dans l'image",
+    "recordings": "Enregistrements",
+    "presets": "Positions",
+  },
+  es: {
+    "play": "Ver",
+    "awake": "Conectada",
+    "asleep": "En reposo",
+    "unavailable": "No disponible",
+    "live": "En vivo",
+    "noImage": "Aún sin imagen",
+    "stop": "Cerrar",
+    "mute": "Audio",
+    "fullscreen": "Pantalla completa",
+    "none": "No se encontró ninguna cámara",
+    "loading": "Conectando…",
+    "stopped": "En pausa",
+    "failed": "Inalcanzable",
+    "reconnecting": "Reconectando…",
+    "talk": "Hablar",
+    "snapshot": "Foto",
+    "charging": "Cargando",
+    "motion": "Movimiento",
+    "battery": "Batería",
+    "more": "Más",
+    "pip": "Imagen en imagen",
+    "recordings": "Grabaciones",
+    "presets": "Posiciones",
   },
 };
 
 const STYLE = `
-  :host { display: block; --lcc-radius: var(--ha-card-border-radius, 12px); }
+  :host {
+    display: block; --lcc-radius: var(--ha-card-border-radius, 12px);
+    --lcc-accent: var(--primary-color, #03a9f4);
+    --lcc-motion: #ff9f0a;
+    --lcc-live: rgba(219, 68, 55, 0.9);
+  }
   [hidden] { display: none !important; }
   /* No frame of its own: video and thumbnails use the full width, like
      Camera Gallery Card; corners match the other cards. */
@@ -201,7 +298,7 @@ const STYLE = `
   .tag::before {
     content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
   }
-  .tag.live { background: rgba(219, 68, 55, 0.9); }
+  .tag.live { background: var(--lcc-live); }
   .tag.live::before { background: #fff; animation: blink 2s ease-in-out infinite; }
   @keyframes blink { 50% { opacity: 0.3; } }
   .ctrls, .ents { display: flex; gap: 8px; pointer-events: auto; }
@@ -220,6 +317,22 @@ const STYLE = `
   .btn.glass.flash { background: var(--primary-color); }
   .btn.na { opacity: 0.4; pointer-events: none; }
   .btn.glass.talk.on { background: #ff3b30; }
+  /* Less used buttons (photo, picture-in-picture, recordings) open from "more". */
+  .extra { display: flex; gap: 8px; justify-content: flex-end; pointer-events: auto; }
+  /* PTZ positions: a list over the video, opened from the centre of the pad. */
+  .pbtn.home { left: 37px; top: 37px; }
+  .plist {
+    position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    min-width: 150px; max-width: 80%; max-height: 75%; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 2px; padding: 6px; box-sizing: border-box;
+    border-radius: 14px; pointer-events: auto;
+  }
+  .plist button {
+    all: unset; cursor: pointer; padding: 8px 12px; border-radius: 9px; color: #fff;
+    font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .plist button:hover, .plist button:focus-visible { background: rgba(255, 255, 255, 0.16); }
+  .plist button.on { background: rgba(255, 255, 255, 0.9); color: #1c1c1c; }
   .btn.glass.talk.on ha-icon { color: #fff; }
   /* Small live views: slightly smaller buttons, so they never cover the tags. */
   @container (max-width: 440px) {
@@ -247,6 +360,16 @@ const STYLE = `
   .pbtn.left { left: 2px; top: 37px; }
   .pbtn.right { right: 2px; top: 37px; }
   .viewer:fullscreen { border-radius: 0; background: #000; }
+  /* Full screen: the video on top, every camera in a row below it. */
+  .body:fullscreen { background: #000; padding: 0 !important; gap: 0; height: 100%; }
+  .body:fullscreen .viewer {
+    flex: 1 1 auto; min-height: 0; aspect-ratio: auto; border-radius: 0; background: #000;
+  }
+  .body:fullscreen .still, .body:fullscreen .player video { object-fit: contain; }
+  .body:fullscreen .strip {
+    display: flex; flex: none; gap: 8px; padding: 8px; overflow-x: auto; scrollbar-width: none;
+  }
+  .body:fullscreen .strip .tile { flex: 0 0 clamp(150px, 24vw, 220px); border-radius: 8px; }
   .viewer:fullscreen .still, .viewer:fullscreen .player video { object-fit: contain; }
 
   /* ---- camera grid: picture tiles, name and battery on the picture ---- */
@@ -260,7 +383,7 @@ const STYLE = `
   .dot.na { background: #ff5a52; }
   /* The camera on screen: a red live dot, like the LIVE tag. */
   .tile.active .dot {
-    border: none; background: #ff3b30; box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.3);
+    border: none; background: var(--lcc-live); box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.3);
     animation: blink 2s ease-in-out infinite;
   }
 
@@ -269,6 +392,12 @@ const STYLE = `
     display: grid; grid-template-columns: repeat(var(--lcc-columns, 2), minmax(0, 1fr));
     gap: 10px; width: 100%; min-width: 0; box-sizing: border-box;
   }
+  /* Many cameras: one row that scrolls sideways, three tiles in view. */
+  .strip.row {
+    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  }
+  .strip.row::-webkit-scrollbar, .body:fullscreen .strip::-webkit-scrollbar { display: none; }
+  .strip.row .tile { flex: 0 0 calc((100% - 20px) / 3); scroll-snap-align: start; }
   /* Same shape as the live view: the corner scales down with the tile. */
   .tile {
     all: unset; pointer-events: auto; cursor: pointer; min-width: 0; box-sizing: border-box;
@@ -285,7 +414,7 @@ const STYLE = `
     border-radius: inherit; box-shadow: inset 0 0 0 2px transparent;
     transition: box-shadow 0.2s ease;
   }
-  .tile.active::after { box-shadow: inset 0 0 0 2.5px var(--primary-color, #03a9f4); }
+  .tile.active::after { box-shadow: inset 0 0 0 2.5px var(--lcc-accent); }
   .tile:focus-visible::after { box-shadow: inset 0 0 0 2px var(--primary-text-color); }
   .thumb {
     position: absolute; inset: 0; overflow: hidden; border-radius: inherit;
@@ -326,10 +455,10 @@ const STYLE = `
   /* Motion: an amber glow around the tile. */
   .tile.motion .thumb::after {
     content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-    border-radius: inherit; box-shadow: inset 0 0 0 2.5px #ff9f0a;
+    border-radius: inherit; box-shadow: inset 0 0 0 2.5px var(--lcc-motion);
     animation: blink 1.4s ease-in-out infinite;
   }
-  .tile.motion:not(.active) .dot { border: none; background: #ff9f0a; }
+  .tile.motion:not(.active) .dot { border: none; background: var(--lcc-motion); }
   :host([dense]) .strip { gap: 8px; }
   :host([dense]) .caption { left: 5px; right: 5px; bottom: 5px; }
   :host([dense]) .cpill { height: 20px; padding: 0 7px; font-size: 11px; gap: 4px; }
@@ -357,8 +486,9 @@ class LiveCameraCard extends HTMLElement {
     this._motionPrev = {};
     this._zoom = { z: 1, x: 0, y: 0 };
     this._onVisibility = () => {
-      if (document.visibilityState === "hidden") this._stop();
-      else this._autostart();
+      if (document.visibilityState === "hidden") {
+        if (!this._inPip()) this._stop();
+      } else this._autostart();
       this._syncMinis();
     };
     this._minis = {}; // entity -> live thumbnail player
@@ -374,6 +504,10 @@ class LiveCameraCard extends HTMLElement {
 
   setConfig(config) {
     this._config = { muted: true, player: "auto", mode: "webrtc,mse", ...(config || {}) };
+    for (const [k, v] of [["accent_color", "--lcc-accent"], ["motion_color", "--lcc-motion"], ["live_color", "--lcc-live"]]) {
+      if (this._config[k]) this.style.setProperty(v, String(this._config[k]));
+      else this.style.removeProperty(v);
+    }
     const saved = this._savedMuted();
     this._muted = saved === null ? this._config.muted !== false : saved;
     this._built = false;
@@ -450,6 +584,23 @@ class LiveCameraCard extends HTMLElement {
   connectedCallback() {
     this._checkEditing();
     document.addEventListener("visibilitychange", this._onVisibility);
+    // ?camera=… in the URL (e.g. from a notification) opens that camera.
+    this._onLocation = () => {
+      const cam = this._linkedCam(this._cameras());
+      if (cam && this._visible && cam.entity !== this._active) {
+        this._userPick = Date.now();
+        this._play(cam.entity);
+      }
+    };
+    window.addEventListener("location-changed", this._onLocation);
+    window.addEventListener("popstate", this._onLocation);
+    this._onFullscreen = () => {
+      const v = this._video(this._player);
+      if (v) v.style.objectFit = document.fullscreenElement ? "contain" : "";
+      this._resetZoom();
+      if (this._built) this._update();
+    };
+    document.addEventListener("fullscreenchange", this._onFullscreen);
     // A closed pop-up hides the card without removing it: stop when hidden,
     // start the first camera again when it is shown.
     this._io = new IntersectionObserver((entries) => {
@@ -459,7 +610,7 @@ class LiveCameraCard extends HTMLElement {
         // Pick the camera first, so its tile doesn't open a live thumbnail too.
         this._autostart();
         if (this._built) this._update();
-      } else this._stop();
+      } else if (!this._inPip()) this._stop();
       this._syncMinis();
     });
     this._io.observe(this);
@@ -472,6 +623,9 @@ class LiveCameraCard extends HTMLElement {
 
   disconnectedCallback() {
     document.removeEventListener("visibilitychange", this._onVisibility);
+    window.removeEventListener("location-changed", this._onLocation);
+    window.removeEventListener("popstate", this._onLocation);
+    document.removeEventListener("fullscreenchange", this._onFullscreen);
     if (this._io) this._io.disconnect();
     clearInterval(this._tick);
     this._visible = false;
@@ -491,7 +645,8 @@ class LiveCameraCard extends HTMLElement {
 
   _t(key) {
     const lang = (this._hass && this._hass.language) || "en";
-    return (STRINGS[lang.slice(0, 2)] || STRINGS.en)[key];
+    const own = STRINGS[lang.slice(0, 2)];
+    return (own && own[key]) || STRINGS.en[key];
   }
 
   /** Cameras to show, with their battery / connected sensors. */
@@ -519,6 +674,8 @@ class LiveCameraCard extends HTMLElement {
           thumbEntity: c.thumbnail_entity || found.sub,
           liveThumb: c.live_thumbnail === true ? true : c.live_thumbnail === false ? false : null,
           talk: c.talk === true,
+          presets: c.presets === false ? null : c.presets || found.presets,
+          recordings: c.recordings === true ? "/media-browser/browser" : c.recordings || null,
           lastImage: found.lastImage,
           controls: (c.controls || [])
             .map((x) => (typeof x === "string" ? { entity: x } : { ...x }))
@@ -559,6 +716,7 @@ class LiveCameraCard extends HTMLElement {
       else if (id.startsWith("binary_sensor.") && !out.connected && dc === "connectivity") out.connected = id;
       else if (id.startsWith("sensor.") && e.translation_key === "last_image") out.lastImage = id;
       else if (id.startsWith("binary_sensor.") && dc === "motion") out.motion = id;
+      else if (id.startsWith("select.") && /preset/.test(id)) out.presets = id; // PTZ positions
       else if (id.startsWith("binary_sensor.") && !out.motion && /(_|^)(motion|person|movimento)(_|$)/.test(id.split(".")[1]))
         out.motion = id;
       else if (id.startsWith("camera.") && id !== entityId && /(_|^)(sd|sub|substream|fluent|low|minor)(_|$)/.test(id.split(".")[1]))
@@ -718,12 +876,19 @@ class LiveCameraCard extends HTMLElement {
             <button class="pbtn left" data-dir="left" aria-label="PTZ left"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
             <button class="pbtn right" data-dir="right" aria-label="PTZ right"><ha-icon icon="mdi:chevron-right"></ha-icon></button>
             <button class="pbtn down" data-dir="down" aria-label="PTZ down"><ha-icon icon="mdi:chevron-down"></ha-icon></button>
+            <button class="pbtn home" title="${this._t("presets")}" aria-label="${this._t("presets")}"><ha-icon icon="mdi:star-outline"></ha-icon></button>
           </div>
+          <div class="plist glass" hidden></div>
           <div class="pill glass"><span class="pname"></span></div>
+          <div class="extra" hidden>
+            <button class="btn glass rec" title="${this._t("recordings")}" aria-label="${this._t("recordings")}"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon></button>
+            <button class="btn glass pip" title="${this._t("pip")}" aria-label="${this._t("pip")}"><ha-icon icon="mdi:picture-in-picture-bottom-right"></ha-icon></button>
+            <button class="btn glass snap" title="${this._t("snapshot")}" aria-label="${this._t("snapshot")}"><ha-icon icon="mdi:camera"></ha-icon></button>
+          </div>
           <div class="ctrls">
             <button class="btn glass talk" title="${this._t("talk")}" aria-label="${this._t("talk")}" hidden><ha-icon icon="mdi:microphone"></ha-icon></button>
             <button class="btn glass ptz" title="PTZ" aria-label="PTZ"><ha-icon icon="mdi:arrow-all"></ha-icon></button>
-            <button class="btn glass snap" title="${this._t("snapshot")}" aria-label="${this._t("snapshot")}"><ha-icon icon="mdi:camera"></ha-icon></button>
+            <button class="btn glass more" title="${this._t("more")}" aria-label="${this._t("more")}"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>
             <button class="btn glass mute" aria-label="${this._t("mute")}"><ha-icon></ha-icon></button>
             <button class="btn glass full" title="${this._t("fullscreen")}" aria-label="${this._t("fullscreen")}"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
           </div>
@@ -733,6 +898,16 @@ class LiveCameraCard extends HTMLElement {
     const $ = (sel) => root.querySelector(sel);
     $(".mute").addEventListener("click", () => this._toggleMute());
     $(".snap").addEventListener("click", () => this._snapshot());
+    $(".pip").addEventListener("click", () => this._pip());
+    $(".rec").addEventListener("click", () => this._openRecordings());
+    $(".more").addEventListener("click", () => {
+      this._moreOpen = !this._moreOpen;
+      this._update();
+    });
+    $(".home").addEventListener("click", () => {
+      this._presetsOpen = !this._presetsOpen;
+      this._update();
+    });
     $(".talk").addEventListener("click", () => this._toggleTalk());
     this._setupGestures($(".viewer"));
     $(".full").addEventListener("click", () => this._fullscreen());
@@ -740,11 +915,31 @@ class LiveCameraCard extends HTMLElement {
       this._padOpen = !this._padOpen;
       this._update();
     });
-    for (const b of root.querySelectorAll(".pbtn")) {
-      b.addEventListener("click", () => {
+    // PTZ arrows: one step per tap; held down, the camera keeps moving.
+    for (const b of root.querySelectorAll(".pbtn[data-dir]")) {
+      let timer = null;
+      const step = () => {
         const cam = this._cameras().find((c) => c.entity === this._active);
         const target = cam && cam.ptz && cam.ptz[b.dataset.dir];
         if (target) this._runControl(target);
+      };
+      const stop = () => {
+        clearTimeout(timer);
+        clearInterval(timer);
+        timer = null;
+      };
+      b.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        stop();
+        step();
+        timer = setTimeout(() => (timer = setInterval(step, 350)), 450);
+      });
+      for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, stop);
+      b.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          step();
+        }
       });
     }
     $(".center").addEventListener("click", () => {
@@ -805,7 +1000,10 @@ class LiveCameraCard extends HTMLElement {
     // Thumbnails per row: all on one row up to 3 cameras, then 2 per row.
     const n = cams.length;
     const auto = n <= 3 ? n : n === 4 ? 2 : 3;
-    const cols = Math.min(4, Math.max(1, parseInt(this._config.columns, 10) || auto));
+    const layout = this._config.thumbnail_layout || "auto";
+    const row = layout === "row" || (layout === "auto" && n > 8);
+    strip.classList.toggle("row", row);
+    const cols = row ? 3 : Math.min(4, Math.max(1, parseInt(this._config.columns, 10) || auto));
     this.style.setProperty("--lcc-columns", String(cols));
     this.toggleAttribute("dense", cols >= 3);
     this._built = true;
@@ -827,7 +1025,7 @@ class LiveCameraCard extends HTMLElement {
     // Entities whose changes matter (see _relevantChanged).
     const watch = new Set();
     for (const cam of cams) {
-      for (const id of [cam.entity, cam.battery, cam.connected, cam.charging, cam.motion, cam.lastImage, cam.thumbEntity])
+      for (const id of [cam.entity, cam.battery, cam.connected, cam.charging, cam.motion, cam.lastImage, cam.thumbEntity, cam.presets])
         if (id) watch.add(id);
       for (const c of cam.controls) watch.add(c.entity);
       for (const id of Object.values(cam.ptz || {})) if (id) watch.add(id);
@@ -948,7 +1146,34 @@ class LiveCameraCard extends HTMLElement {
   }
 
   /** Camera that opens with the card: the autoplay one, else the first. */
+  /** The camera named by ?camera= in the page address, if it is in this card. */
+  _linkedCam(cams) {
+    let want = null;
+    try {
+      want = new URLSearchParams(window.location.search).get("camera");
+      if (!want) {
+        const h = window.location.hash;
+        const q = h.indexOf("?");
+        if (q >= 0) want = new URLSearchParams(h.slice(q + 1)).get("camera");
+      }
+    } catch (e) {
+      want = null;
+    }
+    if (!want) return null;
+    const w = want.toLowerCase();
+    return (
+      cams.find(
+        (c) =>
+          c.entity.toLowerCase() === w ||
+          c.entity.toLowerCase() === `camera.${w}` ||
+          c.name.toLowerCase() === w
+      ) || null
+    );
+  }
+
   _previewCam(cams) {
+    const linked = this._linkedCam(cams);
+    if (linked) return linked;
     const id = this._config.autoplay;
     const want = id && cams.find((c) => c.entity === id || c.name === id);
     // Skip cameras that are unavailable, unless none is available.
@@ -988,14 +1213,32 @@ class LiveCameraCard extends HTMLElement {
     talk.hidden = !(active && active.talk && this._usesWebrtc() && window.isSecureContext);
     talk.classList.toggle("on", !!this._talking);
     talk.setAttribute("aria-pressed", String(!!this._talking));
-    root.querySelector(".snap").hidden = this._config.snapshot === false;
-    const ptz = active && this._hasPtz(active);
+    const snapOk = this._config.snapshot !== false;
+    const pipOk = this._pipSupported();
+    const recOk = !!(active && active.recordings);
+    root.querySelector(".snap").hidden = !snapOk;
+    root.querySelector(".pip").hidden = !pipOk;
+    root.querySelector(".rec").hidden = !recOk;
+    const more = root.querySelector(".more");
+    more.hidden = !(snapOk || pipOk || recOk);
+    if (more.hidden || state !== "playing") this._moreOpen = false;
+    more.classList.toggle("on", !!this._moreOpen);
+    root.querySelector(".extra").hidden = !this._moreOpen;
+    const fs = !!document.fullscreenElement;
+    root.querySelector(".full ha-icon").setAttribute("icon", fs ? "mdi:fullscreen-exit" : "mdi:fullscreen");
+    const presetSt = active && this._state(active.presets);
+    const presetOpts = (presetSt && presetSt.attributes.options) || [];
+    const ptz = active && (this._hasPtz(active) || presetOpts.length > 0);
     root.querySelector(".ptz").hidden = !ptz;
     root.querySelector(".ptz").classList.toggle("on", !!(ptz && this._padOpen));
     const pad = root.querySelector(".pad");
     pad.hidden = !(ptz && this._padOpen && state === "playing");
     if (!pad.hidden)
-      for (const b of pad.querySelectorAll(".pbtn")) b.hidden = !this._state(active.ptz[b.dataset.dir]);
+      for (const b of pad.querySelectorAll(".pbtn[data-dir]")) b.hidden = !this._state((active.ptz || {})[b.dataset.dir]);
+    root.querySelector(".home").hidden = !presetOpts.length;
+    if (pad.hidden || !presetOpts.length) this._presetsOpen = false;
+    root.querySelector(".home").classList.toggle("on", !!this._presetsOpen);
+    this._updatePresets(active, presetSt, presetOpts);
     this._updateControls(cam);
     this._layout(cam);
     const mute = root.querySelector(".mute");
@@ -1038,12 +1281,13 @@ class LiveCameraCard extends HTMLElement {
     const pill = root.querySelector(".pill");
     const ents = root.querySelector(".ents");
     const ctrls = root.querySelector(".ctrls");
+    const extra = root.querySelector(".extra");
     const slots = {};
     for (const sl of root.querySelectorAll(".slot")) slots[sl.classList[1]] = [];
     slots["top-right"].push(ents);
     if (live !== "hidden") slots[live].push(tag);
     if (name !== "hidden") slots[name].push(pill);
-    slots["bottom-right"].push(ctrls);
+    slots["bottom-right"].push(extra, ctrls);
     // Bottom slots grow upwards: keep the buttons at the very bottom.
     for (const [pos, items] of Object.entries(slots)) {
       const sl = root.querySelector(`.slot.${pos}`);
@@ -1054,6 +1298,82 @@ class LiveCameraCard extends HTMLElement {
     if (name === "hidden") viewer.appendChild(pill);
     tag.style.display = live === "hidden" ? "none" : "";
     pill.style.display = name === "hidden" ? "none" : "";
+  }
+
+  /** PTZ positions saved on the camera (a select entity), as a list over the video. */
+  _updatePresets(cam, st, options) {
+    const box = this.shadowRoot.querySelector(".plist");
+    box.hidden = !this._presetsOpen;
+    if (box.hidden) return;
+    const key = `${cam.presets}|${options.join("|")}|${st.state}`;
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = "";
+    for (const opt of options) {
+      const b = document.createElement("button");
+      b.textContent = opt;
+      b.classList.toggle("on", opt === st.state);
+      b.addEventListener("click", () => {
+        this._hass.callService("select", "select_option", { entity_id: cam.presets, option: opt });
+        this._presetsOpen = false;
+        this._update();
+      });
+      box.appendChild(b);
+    }
+  }
+
+  _pipSupported() {
+    return !!(
+      document.pictureInPictureEnabled ||
+      (window.HTMLVideoElement && "webkitSetPresentationMode" in HTMLVideoElement.prototype)
+    );
+  }
+
+  _inPip() {
+    const v = this._video(this._player);
+    return !!(
+      v &&
+      (document.pictureInPictureElement || v.webkitPresentationMode === "picture-in-picture")
+    );
+  }
+
+  /** The live video in a small floating window, on top of everything else. */
+  _pip() {
+    const v = this._video(this._player);
+    if (!v) return;
+    this._moreOpen = false;
+    if (!v._lccPip) {
+      v._lccPip = true;
+      // Back from the floating window with the pop-up closed: stop the video.
+      v.addEventListener("leavepictureinpicture", () => {
+        if (!this._visible || document.visibilityState === "hidden") this._stop();
+      });
+    }
+    if (document.pictureInPictureElement) {
+      document.exitPictureInPicture().catch(() => {});
+    } else if (v.requestPictureInPicture) {
+      v.requestPictureInPicture().catch(() => {});
+    } else if (v.webkitSetPresentationMode) {
+      v.webkitSetPresentationMode(
+        v.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture"
+      );
+    }
+    this._update();
+  }
+
+  /** Recordings: open the page set in `recordings` (e.g. the media browser). */
+  _openRecordings() {
+    const cam = this._cameras().find((c) => c.entity === this._active);
+    if (!cam || !cam.recordings) return;
+    this._moreOpen = false;
+    const url = String(cam.recordings);
+    if (/^https?:/.test(url)) {
+      window.open(url, "_blank", "noopener");
+      return;
+    }
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    window.history.pushState(null, "", url);
+    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
   }
 
   /** Entity buttons (floodlight, privacy, siren…) in the video's top-right corner. */
@@ -1208,6 +1528,9 @@ class LiveCameraCard extends HTMLElement {
         // The player may turn its native controls back on (e.g. on reconnect).
         if (v.controls) v.controls = false;
         if (v.muted !== this._muted) v.muted = this._muted;
+        // Full screen shows the whole picture (the player's own style crops it).
+        const fit = document.fullscreenElement ? "contain" : "";
+        if (v.style.objectFit !== fit) v.style.objectFit = fit;
         playing = v.readyState >= 2 && !v.paused;
         if (v.currentTime !== this._lastTime) {
           this._lastTime = v.currentTime;
@@ -1323,95 +1646,111 @@ class LiveCameraCard extends HTMLElement {
     setTimeout(() => b.classList.remove("flash"), 400);
   }
 
-  // ---------- gestures: swipe to change camera, pinch / double tap to zoom ----------
+  // ---------- gestures: double tap / pinch / mouse wheel to zoom ----------
 
   _setupGestures(viewer) {
-    const pts = new Map();
-    let start = null; // one finger: where it went down
-    let pinch = null; // two fingers: starting distance, zoom and centre
-    let lastTap = 0;
     const onControl = (e) =>
-      e.composedPath().some((n) => n.classList && (n.classList.contains("btn") || n.classList.contains("pbtn") || n.classList.contains("retry") || n.classList.contains("pad")));
-    const local = (e) => {
+      e.composedPath().some(
+        (n) =>
+          n.classList &&
+          ["btn", "pbtn", "retry", "pad", "plist"].some((c) => n.classList.contains(c))
+      );
+    const local = (x, y) => {
       const r = viewer.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height };
+      return { x: x - r.left, y: y - r.top };
     };
-    viewer.addEventListener("pointerdown", (e) => {
-      if (onControl(e)) return;
-      pts.set(e.pointerId, local(e));
-      if (pts.size === 1) {
-        const p = local(e);
-        start = { ...p, t: Date.now(), zx: this._zoom.x, zy: this._zoom.y };
-      } else if (pts.size === 2) {
-        const [a, b] = [...pts.values()];
-        pinch = {
-          d: Math.hypot(a.x - b.x, a.y - b.y) || 1,
-          z: this._zoom.z,
-          x: this._zoom.x,
-          y: this._zoom.y,
-          cx: (a.x + b.x) / 2,
-          cy: (a.y + b.y) / 2,
-        };
-        start = null;
+    const zoomAt = (z, px, py, animate) => {
+      const k = z / this._zoom.z;
+      this._setZoom(z, px - (px - this._zoom.x) * k, py - (py - this._zoom.y) * k, animate);
+    };
+
+    // Mouse wheel (and trackpad pinch, which browsers send as ctrl+wheel).
+    viewer.addEventListener(
+      "wheel",
+      (e) => {
+        if (onControl(e)) return;
+        const z = Math.min(4, Math.max(1, this._zoom.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+        if (z === this._zoom.z) return; // fully out: let the page scroll
+        e.preventDefault();
+        const p = local(e.clientX, e.clientY);
+        if (z < 1.02) this._resetZoom(false);
+        else zoomAt(z, p.x, p.y, false);
+      },
+      { passive: false }
+    );
+
+    // Two fingers: pinch. Touch events, so the browser can't turn it into a scroll.
+    let pinch = null;
+    const two = (t) => {
+      const a = local(t[0].clientX, t[0].clientY);
+      const b = local(t[1].clientX, t[1].clientY);
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    };
+    viewer.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length === 2 && !onControl(e)) {
+          e.preventDefault();
+          const g = two(e.touches);
+          pinch = { ...g, z: this._zoom.z, x: this._zoom.x, y: this._zoom.y };
+        }
+      },
+      { passive: false }
+    );
+    viewer.addEventListener(
+      "touchmove",
+      (e) => {
+        if (pinch && e.touches.length >= 2) {
+          e.preventDefault();
+          const g = two(e.touches);
+          const z = Math.min(4, Math.max(1, (pinch.z * g.d) / pinch.d));
+          const k = z / pinch.z;
+          // The point between the fingers stays under the fingers (and follows them).
+          this._setZoom(z, g.cx - (pinch.cx - pinch.x) * k, g.cy - (pinch.cy - pinch.y) * k, false);
+        } else if (this._zoom.z > 1) e.preventDefault(); // panning, not scrolling
+      },
+      { passive: false }
+    );
+    const touchEnd = (e) => {
+      if (pinch && e.touches.length < 2) {
+        pinch = null;
+        this._ignoreTap = Date.now();
+        if (this._zoom.z < 1.05) this._resetZoom(true);
       }
+    };
+    viewer.addEventListener("touchend", touchEnd);
+    viewer.addEventListener("touchcancel", touchEnd);
+
+    // One finger or the mouse: drag to move when zoomed in, double tap to zoom.
+    let start = null;
+    let lastTap = 0;
+    viewer.addEventListener("pointerdown", (e) => {
+      if (onControl(e) || !e.isPrimary) return;
+      const p = local(e.clientX, e.clientY);
+      start = { ...p, t: Date.now(), zx: this._zoom.x, zy: this._zoom.y, id: e.pointerId };
     });
     viewer.addEventListener("pointermove", (e) => {
-      if (!pts.has(e.pointerId)) return;
-      pts.set(e.pointerId, local(e));
-      if (pinch && pts.size >= 2) {
-        const [a, b] = [...pts.values()];
-        const z = Math.min(4, Math.max(1, (pinch.z * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d));
-        // Keep the point between the fingers under the fingers.
-        const k = z / pinch.z;
-        this._setZoom(z, pinch.cx - (pinch.cx - pinch.x) * k, pinch.cy - (pinch.cy - pinch.y) * k, false);
-      } else if (start && this._zoom.z > 1) {
-        const p = local(e);
-        this._setZoom(this._zoom.z, start.zx + p.x - start.x, start.zy + p.y - start.y, false);
-      }
+      if (!start || e.pointerId !== start.id || pinch || this._zoom.z <= 1) return;
+      const p = local(e.clientX, e.clientY);
+      this._setZoom(this._zoom.z, start.zx + p.x - start.x, start.zy + p.y - start.y, false);
     });
     const end = (e) => {
-      if (!pts.has(e.pointerId)) return;
-      const p = local(e);
-      pts.delete(e.pointerId);
-      if (pinch) {
-        if (pts.size < 2) pinch = null;
-        if (this._zoom.z < 1.05) this._resetZoom(true);
-        return;
-      }
-      if (!start || e.type === "pointercancel") {
-        start = null;
-        return;
-      }
-      const dx = p.x - start.x;
-      const dy = p.y - start.y;
-      const dt = Date.now() - start.t;
+      if (!start || e.pointerId !== start.id) return;
+      const p = local(e.clientX, e.clientY);
+      const s0 = start;
       start = null;
-      if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 300) {
-        // Double tap: zoom in where tapped, or back out.
-        const now = Date.now();
-        if (now - lastTap < 320) {
-          lastTap = 0;
-          if (this._zoom.z > 1) this._resetZoom(true);
-          else this._setZoom(2.5, p.x - p.x * 2.5, p.y - p.y * 2.5, true);
-        } else lastTap = now;
-        return;
-      }
-      // Swipe left / right: next / previous camera (not while zoomed in).
-      if (this._zoom.z === 1 && Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && dt < 700) {
-        this._swipe(dx < 0 ? 1 : -1);
-      }
+      if (e.type === "pointercancel" || pinch) return;
+      if (this._ignoreTap && Date.now() - this._ignoreTap < 400) return;
+      if (Math.abs(p.x - s0.x) > 10 || Math.abs(p.y - s0.y) > 10 || Date.now() - s0.t > 300) return;
+      const now = Date.now();
+      if (now - lastTap < 320) {
+        lastTap = 0;
+        if (this._zoom.z > 1) this._resetZoom(true);
+        else this._setZoom(2.5, p.x - p.x * 2.5, p.y - p.y * 2.5, true);
+      } else lastTap = now;
     };
     viewer.addEventListener("pointerup", end);
     viewer.addEventListener("pointercancel", end);
-  }
-
-  _swipe(step) {
-    const cams = this._cameras();
-    if (cams.length < 2) return;
-    const cur = cams.findIndex((c) => c.entity === (this._active || this._last));
-    const next = cams[(cur + step + cams.length) % cams.length];
-    this._userPick = Date.now();
-    this._play(next.entity);
   }
 
   _setZoom(z, x, y, animate) {
@@ -1433,12 +1772,14 @@ class LiveCameraCard extends HTMLElement {
     this._setZoom(1, 0, 0, animate);
   }
 
+  /** Full screen: the video and the row of cameras (on iPhone: the video alone). */
   _fullscreen() {
-    const viewer = this.shadowRoot.querySelector(".viewer");
+    const body = this.shadowRoot.querySelector(".body");
+    this._resetZoom();
     if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else if (viewer.requestFullscreen) {
-      viewer.requestFullscreen().catch(() => this._videoFullscreen());
+      document.exitFullscreen().catch(() => {});
+    } else if (body.requestFullscreen) {
+      body.requestFullscreen().catch(() => this._videoFullscreen());
     } else {
       this._videoFullscreen();
     }
@@ -1544,6 +1885,21 @@ const EDITOR_LABELS = {
     lt_photo: "Foto",
     talk: "Parla",
     help_talk: "Microfono verso la telecamera (WebRTC, audio bidirezionale)",
+    presets: "Posizioni PTZ",
+    help_presets: "Vuoto: trovate sul dispositivo",
+    recordings: "Registrazioni",
+    help_recordings: "Pagina da aprire, es. /media-browser/browser",
+    thumbnail_layout: "Miniature",
+    layout_auto: "Automatico",
+    layout_grid: "Griglia",
+    layout_row: "Fila scorrevole",
+    help_thumbnail_layout: "Automatico: fila scorrevole da 9 telecamere",
+    accent_color: "Colore selezione",
+    motion_color: "Colore movimento",
+    live_color: "Colore LIVE",
+    help_accent_color: "Vuoto: colore del tema. Es. #ff9800",
+    help_motion_color: "Vuoto: arancione",
+    help_live_color: "Vuoto: rosso",
   },
   en: {
     cameras: "Cameras",
@@ -1609,6 +1965,249 @@ const EDITOR_LABELS = {
     lt_photo: "Photo",
     talk: "Talk",
     help_talk: "Microphone to the camera (WebRTC, two-way audio)",
+    presets: "PTZ positions",
+    help_presets: "Empty: found on the device",
+    recordings: "Recordings",
+    help_recordings: "Page to open, e.g. /media-browser/browser",
+    thumbnail_layout: "Thumbnails",
+    layout_auto: "Automatic",
+    layout_grid: "Grid",
+    layout_row: "Scrolling row",
+    help_thumbnail_layout: "Automatic: scrolling row from 9 cameras",
+    accent_color: "Selection colour",
+    motion_color: "Motion colour",
+    live_color: "LIVE colour",
+    help_accent_color: "Empty: the theme's colour. E.g. #ff9800",
+    help_motion_color: "Empty: amber",
+    help_live_color: "Empty: red",
+  },
+  de: {
+    "cameras": "Kameras",
+    "autoplay": "Beim Öffnen",
+    "muted": "Stumm",
+    "player": "Player",
+    "player_auto": "Automatisch",
+    "mode": "Protokoll",
+    "columns": "Spalten",
+    "columns_auto": "Automatisch",
+    "mode_webrtc,mse": "Automatisch",
+    "mode_mse,webrtc": "MSE, dann WebRTC",
+    "live_position": "LIVE",
+    "name_position": "Name",
+    "pos_default": "Standard",
+    "pos_top-left": "Oben links",
+    "pos_top-center": "Oben Mitte",
+    "pos_top-right": "Oben rechts",
+    "pos_bottom-left": "Unten links",
+    "pos_bottom-center": "Unten Mitte",
+    "pos_bottom-right": "Unten rechts",
+    "pos_hidden": "Ausgeblendet",
+    "name": "Name",
+    "controls": "Tasten im Video",
+    "autostart": "Automatisch starten",
+    "thumbnail_refresh": "Vorschaubilder aktualisieren",
+    "live_thumbs": "Live-Vorschaubilder",
+    "help_live_thumbs": "Video auch in den Vorschaubildern; hält alle Kameras wach",
+    "battery": "Akku",
+    "connected": "Verbindung",
+    "charging": "Lädt",
+    "ptz_off": "PTZ ausblenden",
+    "ptz_up": "PTZ hoch",
+    "ptz_down": "PTZ runter",
+    "ptz_left": "PTZ links",
+    "ptz_right": "PTZ rechts",
+    "icon_for": "Symbol",
+    "help_autostart": "Aus: nur die angetippte Kamera startet",
+    "help_thumbnail_refresh": "Sekunden zwischen Fotos ruhender Kameras; 0 = nur beim Öffnen",
+    "help_battery": "Leer: am Gerät gefunden",
+    "help_connected": "Leer: am Gerät gefunden",
+    "help_charging": "Leer: am Gerät gefunden",
+    "help_ptz_off": "Unten leer: Pfeile am Gerät gefunden",
+    "help_cameras": "Leer: alle Kameras",
+    "help_autoplay": "Leer: die erste",
+    "help_mode": "Automatisch: WebRTC, sonst MSE",
+    "help_player": "Automatisch: WebRTC Camera, falls installiert",
+    "motion_switch": "Bewegung folgen",
+    "help_motion_switch": "Wechselt selbst zur Kamera, die Bewegung erkennt",
+    "snapshot": "Foto-Taste",
+    "help_snapshot": "Speichert ein Foto des Videos auf dem Gerät",
+    "motion": "Bewegung",
+    "help_motion": "Leer: am Gerät gefunden",
+    "thumbnail_entity": "Vorschau-Stream",
+    "help_thumbnail_entity": "Leer: der SD-Stream des Geräts, falls vorhanden",
+    "live_thumbnail": "Vorschaubild",
+    "lt_default": "Standard",
+    "lt_live": "Live",
+    "lt_photo": "Foto",
+    "talk": "Sprechen",
+    "help_talk": "Mikrofon zur Kamera (WebRTC, Gegensprechen)",
+    "presets": "PTZ-Positionen",
+    "help_presets": "Leer: am Gerät gefunden",
+    "recordings": "Aufnahmen",
+    "help_recordings": "Zu öffnende Seite, z. B. /media-browser/browser",
+    "thumbnail_layout": "Vorschaubilder",
+    "layout_auto": "Automatisch",
+    "layout_grid": "Raster",
+    "layout_row": "Scrollende Reihe",
+    "help_thumbnail_layout": "Automatisch: scrollende Reihe ab 9 Kameras",
+    "accent_color": "Auswahlfarbe",
+    "motion_color": "Bewegungsfarbe",
+    "live_color": "LIVE-Farbe",
+    "help_accent_color": "Leer: Farbe des Themes. Z. B. #ff9800",
+    "help_motion_color": "Leer: Bernstein",
+    "help_live_color": "Leer: Rot",
+  },
+  fr: {
+    "cameras": "Caméras",
+    "autoplay": "À l'ouverture",
+    "muted": "Son coupé",
+    "player": "Lecteur",
+    "player_auto": "Automatique",
+    "mode": "Protocole",
+    "columns": "Colonnes",
+    "columns_auto": "Automatique",
+    "mode_webrtc,mse": "Automatique",
+    "mode_mse,webrtc": "MSE, puis WebRTC",
+    "live_position": "DIRECT",
+    "name_position": "Nom",
+    "pos_default": "Par défaut",
+    "pos_top-left": "En haut à gauche",
+    "pos_top-center": "En haut au centre",
+    "pos_top-right": "En haut à droite",
+    "pos_bottom-left": "En bas à gauche",
+    "pos_bottom-center": "En bas au centre",
+    "pos_bottom-right": "En bas à droite",
+    "pos_hidden": "Masqué",
+    "name": "Nom",
+    "controls": "Boutons sur la vidéo",
+    "autostart": "Lecture automatique",
+    "thumbnail_refresh": "Actualiser les vignettes",
+    "live_thumbs": "Vignettes en direct",
+    "help_live_thumbs": "Vidéo aussi dans les vignettes ; garde toutes les caméras éveillées",
+    "battery": "Batterie",
+    "connected": "Connexion",
+    "charging": "En charge",
+    "ptz_off": "Masquer le PTZ",
+    "ptz_up": "PTZ haut",
+    "ptz_down": "PTZ bas",
+    "ptz_left": "PTZ gauche",
+    "ptz_right": "PTZ droite",
+    "icon_for": "Icône",
+    "help_autostart": "Désactivé : seule la caméra touchée démarre",
+    "help_thumbnail_refresh": "Secondes entre les photos des caméras inactives ; 0 = seulement à l'ouverture",
+    "help_battery": "Vide : trouvée sur l'appareil",
+    "help_connected": "Vide : trouvé sur l'appareil",
+    "help_charging": "Vide : trouvé sur l'appareil",
+    "help_ptz_off": "Vide ci-dessous : flèches trouvées sur l'appareil",
+    "help_cameras": "Vide : toutes les caméras",
+    "help_autoplay": "Vide : la première",
+    "help_mode": "Automatique : WebRTC, sinon MSE",
+    "help_player": "Automatique : WebRTC Camera si installée",
+    "motion_switch": "Suivre le mouvement",
+    "help_motion_switch": "Passe seule à la caméra qui détecte un mouvement",
+    "snapshot": "Bouton photo",
+    "help_snapshot": "Enregistre une photo de la vidéo sur l'appareil",
+    "motion": "Mouvement",
+    "help_motion": "Vide : trouvé sur l'appareil",
+    "thumbnail_entity": "Flux de la vignette",
+    "help_thumbnail_entity": "Vide : le flux SD de l'appareil, s'il existe",
+    "live_thumbnail": "Vignette",
+    "lt_default": "Par défaut",
+    "lt_live": "Direct",
+    "lt_photo": "Photo",
+    "talk": "Parler",
+    "help_talk": "Micro vers la caméra (WebRTC, audio bidirectionnel)",
+    "presets": "Positions PTZ",
+    "help_presets": "Vide : trouvées sur l'appareil",
+    "recordings": "Enregistrements",
+    "help_recordings": "Page à ouvrir, p. ex. /media-browser/browser",
+    "thumbnail_layout": "Vignettes",
+    "layout_auto": "Automatique",
+    "layout_grid": "Grille",
+    "layout_row": "Rangée défilante",
+    "help_thumbnail_layout": "Automatique : rangée défilante dès 9 caméras",
+    "accent_color": "Couleur de sélection",
+    "motion_color": "Couleur du mouvement",
+    "live_color": "Couleur DIRECT",
+    "help_accent_color": "Vide : couleur du thème. P. ex. #ff9800",
+    "help_motion_color": "Vide : ambre",
+    "help_live_color": "Vide : rouge",
+  },
+  es: {
+    "cameras": "Cámaras",
+    "autoplay": "Al abrir",
+    "muted": "Silenciado",
+    "player": "Reproductor",
+    "player_auto": "Automático",
+    "mode": "Protocolo",
+    "columns": "Columnas",
+    "columns_auto": "Automático",
+    "mode_webrtc,mse": "Automático",
+    "mode_mse,webrtc": "MSE, luego WebRTC",
+    "live_position": "EN VIVO",
+    "name_position": "Nombre",
+    "pos_default": "Predeterminada",
+    "pos_top-left": "Arriba a la izquierda",
+    "pos_top-center": "Arriba al centro",
+    "pos_top-right": "Arriba a la derecha",
+    "pos_bottom-left": "Abajo a la izquierda",
+    "pos_bottom-center": "Abajo al centro",
+    "pos_bottom-right": "Abajo a la derecha",
+    "pos_hidden": "Oculto",
+    "name": "Nombre",
+    "controls": "Botones en el vídeo",
+    "autostart": "Reproducción automática",
+    "thumbnail_refresh": "Actualizar miniaturas",
+    "live_thumbs": "Miniaturas en vivo",
+    "help_live_thumbs": "Vídeo también en las miniaturas; mantiene despiertas todas las cámaras",
+    "battery": "Batería",
+    "connected": "Conexión",
+    "charging": "Cargando",
+    "ptz_off": "Ocultar PTZ",
+    "ptz_up": "PTZ arriba",
+    "ptz_down": "PTZ abajo",
+    "ptz_left": "PTZ izquierda",
+    "ptz_right": "PTZ derecha",
+    "icon_for": "Icono",
+    "help_autostart": "Apagado: solo arranca la cámara que tocas",
+    "help_thumbnail_refresh": "Segundos entre fotos de las cámaras en reposo; 0 = solo al abrir",
+    "help_battery": "Vacío: encontrada en el dispositivo",
+    "help_connected": "Vacío: encontrado en el dispositivo",
+    "help_charging": "Vacío: encontrado en el dispositivo",
+    "help_ptz_off": "Vacío abajo: flechas encontradas en el dispositivo",
+    "help_cameras": "Vacío: todas las cámaras",
+    "help_autoplay": "Vacío: la primera",
+    "help_mode": "Automático: WebRTC, si no MSE",
+    "help_player": "Automático: WebRTC Camera si está instalada",
+    "motion_switch": "Seguir el movimiento",
+    "help_motion_switch": "Cambia sola a la cámara que detecta movimiento",
+    "snapshot": "Botón de foto",
+    "help_snapshot": "Guarda una foto del vídeo en el dispositivo",
+    "motion": "Movimiento",
+    "help_motion": "Vacío: encontrado en el dispositivo",
+    "thumbnail_entity": "Stream de la miniatura",
+    "help_thumbnail_entity": "Vacío: el stream SD del dispositivo, si existe",
+    "live_thumbnail": "Miniatura",
+    "lt_default": "Predeterminada",
+    "lt_live": "En vivo",
+    "lt_photo": "Foto",
+    "talk": "Hablar",
+    "help_talk": "Micrófono hacia la cámara (WebRTC, audio bidireccional)",
+    "presets": "Posiciones PTZ",
+    "help_presets": "Vacío: encontradas en el dispositivo",
+    "recordings": "Grabaciones",
+    "help_recordings": "Página que abrir, p. ej. /media-browser/browser",
+    "thumbnail_layout": "Miniaturas",
+    "layout_auto": "Automático",
+    "layout_grid": "Cuadrícula",
+    "layout_row": "Fila desplazable",
+    "help_thumbnail_layout": "Automático: fila desplazable desde 9 cámaras",
+    "accent_color": "Color de selección",
+    "motion_color": "Color de movimiento",
+    "live_color": "Color EN VIVO",
+    "help_accent_color": "Vacío: color del tema. P. ej. #ff9800",
+    "help_motion_color": "Vacío: ámbar",
+    "help_live_color": "Vacío: rojo",
   },
 };
 
@@ -1638,7 +2237,8 @@ class LiveCameraCardEditor extends HTMLElement {
 
   _l(key) {
     const lang = (this._hass && this._hass.language) || "en";
-    return (EDITOR_LABELS[lang.slice(0, 2)] || EDITOR_LABELS.en)[key];
+    const own = EDITOR_LABELS[lang.slice(0, 2)];
+    return (own && own[key]) || EDITOR_LABELS.en[key];
   }
 
   _posSelector(withDefault) {
@@ -1705,6 +2305,8 @@ class LiveCameraCardEditor extends HTMLElement {
                   },
                 },
                 { name: "talk", selector: { boolean: {} } },
+                { name: "presets", selector: { entity: { filter: { domain: "select" } } } },
+                { name: "recordings", selector: { text: {} } },
               ],
             },
             { name: "ptz_off", selector: { boolean: {} } },
@@ -1793,6 +2395,24 @@ class LiveCameraCardEditor extends HTMLElement {
           },
           { name: "live_position", selector: this._posSelector(false) },
           { name: "name_position", selector: this._posSelector(false) },
+          {
+            name: "thumbnail_layout",
+            selector: {
+              select: {
+                mode: "dropdown",
+                options: ["auto", "grid", "row"].map((v) => ({ value: v, label: this._l(`layout_${v}`) })),
+              },
+            },
+          },
+        ],
+      },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "accent_color", selector: { text: {} } },
+          { name: "motion_color", selector: { text: {} } },
+          { name: "live_color", selector: { text: {} } },
         ],
       },
       ...this._cameraSections(),
@@ -1813,6 +2433,10 @@ class LiveCameraCardEditor extends HTMLElement {
       mode: c.mode || "webrtc,mse",
       columns: parseInt(c.columns, 10) ? String(parseInt(c.columns, 10)) : "auto",
       motion_switch: c.motion_switch === true,
+      thumbnail_layout: ["grid", "row"].includes(c.thumbnail_layout) ? c.thumbnail_layout : "auto",
+      accent_color: c.accent_color || "",
+      motion_color: c.motion_color || "",
+      live_color: c.live_color || "",
       snapshot: c.snapshot !== false,
       live_position: POSITIONS.includes(c.live_position) ? c.live_position : DEFAULT_LIVE,
       name_position: POSITIONS.includes(c.name_position) ? c.name_position : DEFAULT_NAME,
@@ -1832,6 +2456,8 @@ class LiveCameraCardEditor extends HTMLElement {
         thumbnail_entity: cam.thumbnail_entity || "",
         live_thumbnail: cam.live_thumbnail === true ? "live" : cam.live_thumbnail === false ? "photo" : "default",
         talk: cam.talk === true,
+        presets: typeof cam.presets === "string" ? cam.presets : "",
+        recordings: cam.recordings === true ? "/media-browser/browser" : cam.recordings || "",
         ptz_off: cam.ptz === false,
       };
       const sec = data[`cam_${cam.entity}`];
@@ -1917,6 +2543,10 @@ class LiveCameraCardEditor extends HTMLElement {
         else delete cam.live_thumbnail;
         if (sec.talk) cam.talk = true;
         else delete cam.talk;
+        for (const k of ["presets", "recordings"]) {
+          if (sec[k]) cam[k] = sec[k];
+          else if (cam[k] !== false) delete cam[k];
+        }
         if (sec.ptz_off) cam.ptz = false;
         else {
           const ptz = {};
@@ -1943,6 +2573,12 @@ class LiveCameraCardEditor extends HTMLElement {
     else delete config.motion_switch;
     if (value.snapshot === false) config.snapshot = false;
     else delete config.snapshot;
+    if (value.thumbnail_layout && value.thumbnail_layout !== "auto") config.thumbnail_layout = value.thumbnail_layout;
+    else delete config.thumbnail_layout;
+    for (const k of ["accent_color", "motion_color", "live_color"]) {
+      if (value[k]) config[k] = value[k];
+      else delete config[k];
+    }
     if (value.player && value.player !== "auto") config.player = value.player;
     else delete config.player;
     if (value.mode && value.mode !== "webrtc,mse") config.mode = value.mode;
