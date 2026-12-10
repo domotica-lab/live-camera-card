@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.5
+
+- Senza WebRTC Camera le miniature live ora funzionano: usano il lettore di Home Assistant come il video grande, invece dello stream MJPEG che con le Tapo non partiva mai (restavano foto e ogni tocco ricollegava). Toccando una miniatura il video passa sopra in circa 0,3 s; con WebRTC Camera installato resta istantaneo.
+- Il pannello `debug: true` non si ferma più quando Home Assistant sposta la card durante il caricamento.
+
 ## 1.6.4
 
 - Nuova opzione `debug: true` (solo YAML): sotto la card compare un pannello che mostra, per ogni telecamera, se la miniatura live è partita, il tipo di collegamento (RTC/MSE), gli errori di WebRTC Camera e lo stato del video. Indica anche perché, toccando una miniatura, si apre una nuova connessione invece di spostare il video.

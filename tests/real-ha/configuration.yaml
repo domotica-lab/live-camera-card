@@ -12,6 +12,10 @@ onboarding:
 auth:
 websocket_api:
 ffmpeg:
+# Home Assistant's own live player (what the card uses without WebRTC Camera)
+stream:
+go2rtc:
+  url: http://127.0.0.1:1984
 lovelace:
   mode: yaml
   resources:

@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.6.4";
+const VERSION = "1.6.5";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -402,6 +402,7 @@ const STYLE = `
     position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;
     max-width: 100%; object-fit: cover; display: block;
   }
+  .thumb .mini .native > * { position: absolute; inset: 0; width: 100%; height: 100%; }
   .tile.unavailable .thumb img { filter: grayscale(1) brightness(0.6); }
   .thumb .placeholder {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -1012,6 +1013,12 @@ class LiveCameraCard extends HTMLElement {
   }
 
   _update() {
+    // The diagnostics panel (debug: true) follows the card on and off the page.
+    if (this._config.debug && !this._dbgTimer && this.isConnected) {
+      const pre = this.shadowRoot && this.shadowRoot.querySelector(".dbg");
+      if (pre) pre.hidden = false;
+      this._dbgTimer = setInterval(() => this._debugPanel(), 1000);
+    }
     const root = this.shadowRoot;
     const cams = this._cameras();
     if (cams.map((c) => c.entity).join(",") !== this._camKey) {
@@ -1219,14 +1226,14 @@ class LiveCameraCard extends HTMLElement {
       el.hass = this._hass;
       return el;
     }
-    // Without WebRTC Camera: Home Assistant's MJPEG stream of the camera.
-    const s = this._state(entity);
-    const pic = s && s.attributes.entity_picture;
-    if (!pic || !pic.includes("/api/camera_proxy/")) return null;
-    const img = document.createElement("img");
-    img.alt = "";
-    img.src = pic.replace("/api/camera_proxy/", "/api/camera_proxy_stream/");
-    return img;
+    // Without WebRTC Camera: Home Assistant's own live player, as for the big
+    // video (its MJPEG stream often never starts, e.g. with Tapo cameras).
+    const box = document.createElement("div");
+    box.className = "native";
+    this._nativePlayer(entity).then((el) => {
+      if (box.isConnected || box.parentNode) box.appendChild(el);
+    }).catch(() => {});
+    return box;
   }
 
   _clearMinis() {
@@ -1493,6 +1500,10 @@ class LiveCameraCard extends HTMLElement {
       el.hass = this._hass;
       return el;
     }
+    return this._nativePlayer(entity);
+  }
+
+  async _nativePlayer(entity) {
     const helpers = await window.loadCardHelpers();
     const el = await helpers.createCardElement({
       type: "picture-entity",
@@ -1922,7 +1933,7 @@ class LiveCameraCard extends HTMLElement {
     const box = oldCam && this.shadowRoot.querySelector(`.tile[data-entity="${oldId}"] .mini`);
     const live = oldCam && (oldCam.liveThumb === null ? this._liveThumbs() : oldCam.liveThumb);
     const ownStream = oldCam && !(oldCam.liveEntity && this._state(oldCam.liveEntity));
-    if (old && box && live && ownStream && old.tagName === "WEBRTC-CAMERA") {
+    if (old && box && live && ownStream) {
       const now = Date.now();
       Object.assign(old, { _lccOk: true, _lccStart: now, _lccProgress: now, _lccSource: oldId });
       old.classList.add("ok");
