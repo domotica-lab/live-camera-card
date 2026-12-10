@@ -47,7 +47,10 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.1";
+const VERSION = "1.4.2";
+
+// A 1×1 transparent GIF: a video placeholder every browser can draw.
+const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -458,6 +461,7 @@ class LiveCameraCard extends HTMLElement {
     // Mobile browsers may freeze the page without a visibility change.
     this._onPageShow = () => this._resume();
     this._minis = {}; // entity -> live thumbnail player
+    this._miniFail = {}; // entity -> when its live thumbnail last failed to start
   }
 
   static getStubConfig() {
@@ -1035,6 +1039,8 @@ class LiveCameraCard extends HTMLElement {
       for (const cam of this._cameras()) {
         const live = cam.liveThumb === null ? this._liveThumbs() : cam.liveThumb;
         if (!live || cam.entity === this._active || this._status(cam) === "na") continue;
+        // Didn't start a moment ago: the snapshot for a minute, then try again.
+        if (Date.now() - (this._miniFail[cam.entity] || 0) < 60000) continue;
         const sub = cam.thumbEntity && this._state(cam.thumbEntity) ? cam.thumbEntity : cam.entity;
         want.set(cam.entity, sub);
       }
@@ -1050,9 +1056,39 @@ class LiveCameraCard extends HTMLElement {
       const box = this.shadowRoot.querySelector(`.tile[data-entity="${id}"] .mini`);
       const el = this._createMini(source);
       if (!box || !el) continue;
+      el._lccStart = Date.now();
       this._minis[id] = el;
       box.appendChild(el);
     }
+    const any = Object.keys(this._minis).length > 0;
+    if (any && !this._miniTimer) this._miniTimer = setInterval(() => this._checkMinis(), 1000);
+    if (!any && this._miniTimer) {
+      clearInterval(this._miniTimer);
+      this._miniTimer = null;
+    }
+  }
+
+  /**
+   * Live thumbnails that don't start (phones limit how many videos play at
+   * once) go back to the snapshot. WebRTC Camera's placeholder picture is
+   * swapped for a plain transparent one: Safari drew it as a broken "?".
+   */
+  _checkMinis() {
+    const now = Date.now();
+    for (const [id, el] of Object.entries(this._minis)) {
+      const v = this._video(el);
+      if (v) {
+        const poster = v.getAttribute("poster");
+        if (poster && poster.startsWith("data:image/png")) v.setAttribute("poster", BLANK);
+        if (v.readyState >= 2 && !v.paused) el._lccOk = true;
+      }
+      if (!el._lccOk && now - el._lccStart > 15000) {
+        this._miniFail[id] = now;
+        this._dispose(el);
+        delete this._minis[id];
+      }
+    }
+    this._syncMinis();
   }
 
   _createMini(entity) {
@@ -1094,6 +1130,8 @@ class LiveCameraCard extends HTMLElement {
   _clearMinis() {
     for (const el of Object.values(this._minis)) this._dispose(el);
     this._minis = {};
+    clearInterval(this._miniTimer);
+    this._miniTimer = null;
   }
 
   /** Camera that opens with the card: the autoplay one, else the first. */

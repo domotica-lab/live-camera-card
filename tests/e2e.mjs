@@ -199,6 +199,18 @@ await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2000);
 check("live thumbnail uses the SD stream", (await page.evaluate(() => window.OPENED)).includes("camera.tapo_sd_stream"));
 
+// A live thumbnail that never starts goes back to the snapshot, without Safari's "?"
+await page.evaluate(() => (window.DEAD = ["tapo_sd_stream"]));
+await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2500);
+check("placeholder swapped for a plain one", await card((c) => {
+  const el = c._minis["camera.tapo_hd_stream"];
+  const v = el && el.querySelector("video");
+  return !!v && v.getAttribute("poster").startsWith("data:image/gif");
+}));
+await sleep(14500);
+check("stuck live thumbnail falls back to the snapshot", await card((c) => !c._minis["camera.tapo_hd_stream"] && !!c._minis["camera.giardino"]));
+await page.evaluate(() => (window.DEAD = []));
+
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnails: false, thumbnail_refresh: "live" }, 1500);

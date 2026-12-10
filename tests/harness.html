@@ -40,6 +40,10 @@ customElements.define("webrtc-camera", class extends HTMLElement {
     this.style.cssText = "display:block;position:absolute;inset:0";
     const id = this.c.entity.split(".")[1];
     window.OPENED.push(this.c.entity);
+    // Like the real one: a placeholder picture until the first frame.
+    const pv = document.createElement("video");
+    pv.setAttribute("poster", "data:image/png;base64,iVBORw0KGgo=");
+    this.appendChild(pv);
     if (window.DEAD.includes(id)) return;
     // Like the real one: under `intersection` (default 0.75) of it on screen, the stream stops.
     const th = this.c.intersection === 0 ? 0 : this.c.intersection || 0.75;
@@ -51,6 +55,7 @@ customElements.define("webrtc-camera", class extends HTMLElement {
       this.io.observe(this);
     }
     this.t = setTimeout(() => {
+      pv.remove();
       const v = document.createElement("video");
       v.muted = true; v.autoplay = true; v.playsInline = true;
       v.style.cssText = "width:100%;height:100%;display:block";

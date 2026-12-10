@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.2
+
+- **Niente più "?" sulle miniature live:** il "?" è l'icona di Safari/iOS per
+  un'immagine che non riesce a disegnare. Compariva sulle miniature live
+  rimaste bloccate senza video, al posto dell'immagine provvisoria di WebRTC
+  Camera. Ora quell'immagine è sostituita da una trasparente che ogni browser
+  disegna.
+- **Miniature live bloccate:** se una miniatura live non parte entro 15
+  secondi (i telefoni limitano quanti video possono girare insieme), torna alla
+  foto per un minuto e poi riprova.
+
 ## 1.4.1
 
 - **Il video non si blocca più con lo zoom:** WebRTC Camera chiude lo stream
