@@ -76,7 +76,7 @@ name_position: bottom-left
 | `live_position` | `bottom-left` | Dove sta l'etichetta LIVE. |
 | `name_position` | `bottom-left` | Dove sta il nome. |
 | `columns` | automatico | Miniature per riga, da 1 a 4. Automatico: fino a 3 in fila, poi 2 per riga. |
-| `thumbnail_refresh` | `30` | Secondi tra un'istantanea e l'altra delle telecamere ferme; `0` = solo all'apertura. Quella in onda segue il video. |
+| `thumbnail_refresh` | `30` | Secondi tra un'istantanea e l'altra delle telecamere ferme; `0` = solo all'apertura. Quella in onda segue il video. `live` = video senza audio in tutte le miniature (adatto a telecamere sempre accese; quelle a batteria restano sveglie). |
 | `muted` | `true` | Audio spento all'avvio. |
 | `player` | `auto` | `auto` (WebRTC Camera se installata), `webrtc`, `native`. |
 | `mode` | `webrtc,mse` | Protocolli di WebRTC Camera, provati in ordine. |

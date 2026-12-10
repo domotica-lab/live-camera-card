@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6
+
+- **Miniature live:** con `thumbnail_refresh: live` (o "Miniature live"
+  nell'editor) ogni miniatura mostra il video, senza audio. Si ferma quando
+  la card non è visibile. Pensato per telecamere sempre accese: quelle a
+  batteria restano sveglie finché il video è aperto.
+
 ## 1.0.5
 
 - **Miniature sempre a piena luminosità:** niente più miniature scurite né

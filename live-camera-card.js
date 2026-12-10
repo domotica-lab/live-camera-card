@@ -31,14 +31,14 @@
  *   name_position: bottom-left # bottom-center | bottom-right | hidden
  *   columns: auto              # thumbnails per row: auto (all on one row up to 3,
  *                              # 2 per row from 4) or 1-4
- *   thumbnail_refresh: 30      # seconds between snapshots of cameras that are not
+ *   thumbnail_refresh: 30      # `live`: every thumbnail plays muted video; else seconds between snapshots of cameras that are not
  *                              # playing (0 = only at open); the playing one is live
  *   muted: true                # start muted (default)
  *   player: auto               # auto (WebRTC Camera if installed) | webrtc | native
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.0.5";
+const VERSION = "1.0.6";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -247,6 +247,9 @@ const STYLE = `
     -webkit-mask-image: -webkit-radial-gradient(white, black);
   }
   .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* Live thumbnail: a muted video over the snapshot, which stays as poster. */
+  .thumb .mini { position: absolute; inset: 0; pointer-events: none; }
+  .thumb .mini > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .tile.unavailable .thumb img { filter: grayscale(1) brightness(0.6); }
   .thumb .placeholder {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -295,7 +298,9 @@ class LiveCameraCard extends HTMLElement {
     this._onVisibility = () => {
       if (document.visibilityState === "hidden") this._stop();
       else this._autostart();
+      this._syncMinis();
     };
+    this._minis = {}; // entity -> live thumbnail player
   }
 
   static getStubConfig() {
@@ -319,6 +324,7 @@ class LiveCameraCard extends HTMLElement {
     if (first || !this._built) this._render();
     else this._update();
     if (this._player) this._player.hass = hass;
+    for (const el of Object.values(this._minis)) el.hass = hass;
   }
 
   getCardSize() {
@@ -337,6 +343,7 @@ class LiveCameraCard extends HTMLElement {
       this._visible = entries.some((e) => e.isIntersecting);
       if (this._visible) this._autostart();
       else this._stop();
+      this._syncMinis();
     });
     this._io.observe(this);
     // Keeps snapshot thumbnails fresh while the card is on screen.
@@ -351,6 +358,7 @@ class LiveCameraCard extends HTMLElement {
     clearInterval(this._tick);
     this._visible = false;
     this._stop();
+    this._syncMinis();
   }
 
   /** Start the opening camera (autoplay, else the first) if nothing plays. */
@@ -512,7 +520,7 @@ class LiveCameraCard extends HTMLElement {
     if (li) bust = encodeURIComponent(li.state);
     else {
       // Plain cameras: a fresh snapshot every `thumbnail_refresh` seconds.
-      const every = Number(this._config.thumbnail_refresh ?? 30);
+      const every = this._liveThumbs() ? 30 : Number(this._config.thumbnail_refresh ?? 30);
       if (every > 0) bust = String(Math.floor(Date.now() / (every * 1000)));
       // A button that changes the picture (privacy, light) was just pressed.
       if (this._bumped) bust += `-${this._bumped}`;
@@ -533,6 +541,7 @@ class LiveCameraCard extends HTMLElement {
     }
     const keep = this._player;
     this._layoutKey = null;
+    this._clearMinis();
     root.innerHTML = `
       <style>${STYLE}</style>
       <ha-card><div class="body">
@@ -588,6 +597,7 @@ class LiveCameraCard extends HTMLElement {
         <div class="thumb">
           <div class="placeholder" title="${this._t("noImage")}"><ha-icon icon="mdi:cctv"></ha-icon></div>
           <img alt="" hidden>
+          <div class="mini"></div>
         </div>
         <div class="caption">
           <span class="cpill cname"><span class="dot"></span><span class="name"></span></span>
@@ -646,6 +656,72 @@ class LiveCameraCard extends HTMLElement {
       }
     }
     this._updateViewer(cams);
+    this._syncMinis();
+  }
+
+  // ---------- live thumbnails ----------
+
+  _liveThumbs() {
+    return String(this._config.thumbnail_refresh).toLowerCase() === "live";
+  }
+
+  /** With `thumbnail_refresh: live`, every camera not in the big view plays muted in its tile. */
+  _syncMinis() {
+    const on = this._liveThumbs() && this._built && this._visible && document.visibilityState !== "hidden";
+    const want = new Set();
+    if (on) {
+      for (const cam of this._cameras()) {
+        if (cam.entity !== this._active && this._status(cam) !== "na") want.add(cam.entity);
+      }
+    }
+    for (const id of Object.keys(this._minis)) {
+      if (!want.has(id)) {
+        this._dispose(this._minis[id]);
+        delete this._minis[id];
+      }
+    }
+    for (const id of want) {
+      if (this._minis[id]) continue;
+      const box = this.shadowRoot.querySelector(`.tile[data-entity="${id}"] .mini`);
+      const el = this._createMini(id);
+      if (!box || !el) continue;
+      this._minis[id] = el;
+      box.appendChild(el);
+    }
+  }
+
+  _createMini(entity) {
+    if (this._usesWebrtc()) {
+      const el = document.createElement("webrtc-camera");
+      el.setConfig({
+        entity,
+        mode: this._config.mode || "webrtc,mse",
+        media: "video",
+        muted: true,
+        ui: false,
+        background: false,
+        style:
+          "video {object-fit: cover; pointer-events: none;} video::-webkit-media-controls {display: none !important;}" +
+          " .mode, .status, .controls, .header {display: none !important;}" +
+          " ha-card {border-radius: 0 !important; box-shadow: none !important; border: none !important;" +
+          " background: none !important;}",
+      });
+      el.hass = this._hass;
+      return el;
+    }
+    // Without WebRTC Camera: Home Assistant's MJPEG stream of the camera.
+    const s = this._state(entity);
+    const pic = s && s.attributes.entity_picture;
+    if (!pic || !pic.includes("/api/camera_proxy/")) return null;
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = pic.replace("/api/camera_proxy/", "/api/camera_proxy_stream/");
+    return img;
+  }
+
+  _clearMinis() {
+    for (const el of Object.values(this._minis)) this._dispose(el);
+    this._minis = {};
   }
 
   /** Camera that opens with the card: the autoplay one, else the first. */
@@ -995,6 +1071,8 @@ const EDITOR_LABELS = {
     controls: "Pulsanti sul video",
     autostart: "Avvio automatico",
     thumbnail_refresh: "Aggiorna miniature",
+    live_thumbs: "Miniature live",
+    help_live_thumbs: "Video anche nelle miniature; tiene sveglie tutte le telecamere",
     battery: "Batteria",
     connected: "Collegamento",
     charging: "In carica",
@@ -1044,6 +1122,8 @@ const EDITOR_LABELS = {
     controls: "Buttons on the video",
     autostart: "Autoplay",
     thumbnail_refresh: "Refresh thumbnails",
+    live_thumbs: "Live thumbnails",
+    help_live_thumbs: "Video in the thumbnails too; keeps every camera awake",
     battery: "Battery",
     connected: "Connected",
     charging: "Charging",
@@ -1180,10 +1260,15 @@ class LiveCameraCardEditor extends HTMLElement {
         type: "grid",
         name: "",
         schema: [
-          {
-            name: "thumbnail_refresh",
-            selector: { number: { min: 0, max: 3600, step: 5, mode: "box", unit_of_measurement: "s" } },
-          },
+          { name: "live_thumbs", selector: { boolean: {} } },
+          ...(String(this._config.thumbnail_refresh).toLowerCase() === "live"
+            ? []
+            : [
+                {
+                  name: "thumbnail_refresh",
+                  selector: { number: { min: 0, max: 3600, step: 5, mode: "box", unit_of_measurement: "s" } },
+                },
+              ]),
           {
             name: "columns",
             selector: {
@@ -1235,7 +1320,8 @@ class LiveCameraCardEditor extends HTMLElement {
       cameras: (c.cameras || []).map((x) => (typeof x === "string" ? x : x.entity)).filter(Boolean),
       autoplay: c.autoplay || "",
       autostart: c.autoplay !== false,
-      thumbnail_refresh: c.thumbnail_refresh ?? 30,
+      live_thumbs: String(c.thumbnail_refresh).toLowerCase() === "live",
+      thumbnail_refresh: Number.isFinite(Number(c.thumbnail_refresh)) ? Number(c.thumbnail_refresh) : 30,
       muted: c.muted !== false,
       player: c.player || "auto",
       mode: c.mode || "webrtc,mse",
@@ -1348,7 +1434,8 @@ class LiveCameraCardEditor extends HTMLElement {
     else if (value.autoplay) config.autoplay = value.autoplay;
     else delete config.autoplay;
     const refresh = Number(value.thumbnail_refresh);
-    if (Number.isFinite(refresh) && refresh !== 30 && value.thumbnail_refresh !== "") {
+    if (value.live_thumbs) config.thumbnail_refresh = "live";
+    else if (Number.isFinite(refresh) && refresh !== 30 && value.thumbnail_refresh !== "") {
       config.thumbnail_refresh = Math.max(0, refresh);
     } else delete config.thumbnail_refresh;
     if (value.muted === false) config.muted = false;
