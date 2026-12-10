@@ -19,20 +19,17 @@ batteria delle telecamere a batteria) porta un solo video alla volta.
   telecamera: anche diversi per ogni telecamera.
 - **Batteria, ricarica e collegamento** su ogni miniatura, trovati da soli sul
   dispositivo. La miniatura si illumina quando la telecamera rileva movimento.
-- **Zoom**: rotella del mouse, pizzico o doppio tocco; tieni premuta una
-  miniatura per i dettagli di Home Assistant.
-- **PTZ completo**: tieni premuta una freccia e la telecamera continua a
-  muoversi; le posizioni salvate (Tapo, Reolink) si scelgono da un elenco.
-- **Schermo intero** con tutte le telecamere in fila sotto, **finestra mobile**
-  (picture-in-picture) e pulsante **Registrazioni**.
-- **Apri una telecamera da una notifica** con `?camera=` nell'indirizzo.
+- **Zoom**: rotella del mouse, pizzico o doppio tocco.
+- **PTZ**: tieni premuta una freccia e la telecamera continua a muoversi.
+- **Schermo intero** con tutte le telecamere in fila sotto.
 - In italiano, inglese, tedesco, francese e spagnolo.
 - **Foto e parla**: salva una foto del video; con WebRTC puoi parlare alle
   telecamere con audio bidirezionale.
 - **Si riprende da sola**: se il video si blocca lo riapre; se una telecamera
   non risponde lo dice, invece di caricare all'infinito.
-- **Editor visuale** completo, con una sezione per ogni telecamera: ogni
-  opzione qui sotto si imposta anche senza YAML.
+- **Editor visuale** ordinato in sezioni (Riproduzione, Miniature, Etichette,
+  Avanzate) più una per ogni telecamera: ogni opzione qui sotto si imposta
+  anche senza YAML.
 - Funziona con qualsiasi telecamera di Home Assistant (Reolink, Tapo,
   [Neolink Local](https://github.com/domotica-lab/neolink-local), …).
 
@@ -90,13 +87,9 @@ name_position: bottom-left
 | `columns` | automatico | Miniature per riga, da 1 a 4. Automatico: fino a 3 in fila, poi 2 per riga. |
 | `thumbnail_refresh` | `30` | Secondi tra un'istantanea e l'altra delle telecamere ferme; `0` = solo all'apertura. Quella in onda segue il video. `live` = video senza audio in tutte le miniature (adatto a telecamere sempre accese; quelle a batteria restano sveglie). |
 | `muted` | `true` | Audio spento all'avvio. Se cambi l'audio dal pulsante, la scelta viene ricordata su quel dispositivo. |
-| `motion_switch` | `false` | Passa da sola alla telecamera che rileva movimento (non se ne hai appena scelta una tu). |
 | `snapshot` | `true` | Pulsante che salva una foto del video. |
 | `connect_timeout` | `30` | Secondi di attesa prima di dire "Non raggiungibile". |
 | `thumbnail_layout` | `auto` | `grid` (griglia), `row` (fila scorrevole), `auto` (fila scorrevole da 9 telecamere). |
-| `accent_color` | tema | Colore dell'anello di selezione, es. `"#ff9800"` o `var(--accent-color)`. |
-| `motion_color` | arancione | Colore del bordo di movimento. |
-| `live_color` | rosso | Colore dell'etichetta LIVE. |
 | `player` | `auto` | `auto` (WebRTC Camera se installata), `webrtc`, `native`. |
 | `mode` | `webrtc,mse` | Protocolli di WebRTC Camera, provati in ordine. |
 
@@ -116,8 +109,6 @@ angolo, LIVE va sopra.
 | `battery`, `connected`, `charging`, `motion` | Sensori da usare se non vanno bene quelli trovati sul dispositivo. `motion: false` spegne l'evidenziazione. |
 | `thumbnail_entity` | Stream più leggero per la miniatura (es. `camera.tapo_c410_sd_stream`). Se manca usa lo stream SD del dispositivo, se c'è. |
 | `live_thumbnail` | `true` / `false`: miniatura live o foto solo per questa telecamera, qualunque sia `thumbnail_refresh`. |
-| `presets` | Entità `select` con le posizioni PTZ salvate (es. `select.tapo_c206_move_to_preset`). Se manca la cerca sul dispositivo; `false` la nasconde. Si apre dalla stella al centro delle frecce. |
-| `recordings` | Pagina da aprire col pulsante Registrazioni (menu ⋯), es. `/media-browser/browser` o la cartella della telecamera copiata dalla barra degli indirizzi. `true` = browser multimediale. |
 | `talk` | `true`: pulsante 🎤 per parlare alla telecamera. Serve WebRTC Camera con una sorgente go2rtc che supporti l'audio di ritorno (es. Tapo) e la pagina in HTTPS. |
 
 ### Gesti
@@ -129,27 +120,6 @@ angolo, LIVE va sopra.
 | Pizzica | Ingrandisce fino a 4× |
 | Trascina (ingrandito) | Sposta l'immagine |
 | Tieni premuta una freccia PTZ | La telecamera continua a muoversi finché non lasci |
-| Tieni premuta una miniatura | Apre i dettagli di Home Assistant (storico, impostazioni) |
-
-### Aprire una telecamera da una notifica
-
-Aggiungi `?camera=` all'indirizzo della dashboard, con l'entità o il nome
-della telecamera; con un popup (es. Bubble Card) metti l'hash in fondo:
-
-```yaml
-action: notify.mobile_app_telefono
-data:
-  message: Movimento all'ingresso
-  data:
-    clickAction: /lovelace/0?camera=camera.tapo_c410_hd_stream_direct#sicurezza
-    url: /lovelace/0?camera=camera.tapo_c410_hd_stream_direct#sicurezza
-```
-
-## Da Neolink Local
-
-La card era inclusa in Neolink Local come `custom:neolink-camera-card`. Il
-vecchio nome continua a funzionare, ma per le nuove card usa
-`custom:live-camera-card`.
 
 ## Licenza
 

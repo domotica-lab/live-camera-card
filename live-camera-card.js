@@ -24,8 +24,6 @@
  *       thumbnail_entity: camera.giardino_sd   # lighter stream for the thumbnail
  *       live_thumbnail: false                  # override thumbnail_refresh: live
  *       talk: true                             # push-to-talk button (WebRTC)
- *       presets: select.giardino_ptz_preset    # PTZ positions (found if omitted)
- *       recordings: /media-browser/browser     # "Recordings" button: opens this page
  *       controls:                              # buttons on the video
  *         - light.giardino_faro
  *         - entity: switch.giardino_privacy
@@ -41,20 +39,13 @@
  *   thumbnail_refresh: 30      # `live`: every thumbnail plays muted video; else seconds between snapshots of cameras that are not
  *                              # playing (0 = only at open); the playing one is live
  *   muted: true                # start muted (default); the last choice is remembered
- *   motion_switch: false       # show a camera by itself when it detects motion
  *   snapshot: true             # button that saves a photo of the live video
  *   thumbnail_layout: auto     # auto (a scrolling row from 9 cameras) | grid | row
- *   accent_color: ""           # selection ring (default: the theme's primary colour)
- *   motion_color: ""           # motion glow (default: amber)
- *   live_color: ""             # LIVE tag (default: red)
- *
- * Open a camera from a link (e.g. a notification): add ?camera=<entity or name>
- * to the dashboard URL, e.g. /lovelace/0?camera=camera.portone#telecamere
  *   player: auto               # auto (WebRTC Camera if installed) | webrtc | native
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.2.3";
+const VERSION = "1.3.0";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -84,10 +75,6 @@ const STRINGS = {
     charging: "In carica",
     motion: "Movimento",
     battery: "Batteria",
-    more: "Altro",
-    pip: "Finestra mobile",
-    recordings: "Registrazioni",
-    presets: "Posizioni",
   },
   en: {
     play: "Watch",
@@ -109,10 +96,6 @@ const STRINGS = {
     charging: "Charging",
     motion: "Motion",
     battery: "Battery",
-    more: "More",
-    pip: "Picture in picture",
-    recordings: "Recordings",
-    presets: "Positions",
   },
   de: {
     "play": "Ansehen",
@@ -134,10 +117,6 @@ const STRINGS = {
     "charging": "Lädt",
     "motion": "Bewegung",
     "battery": "Akku",
-    "more": "Mehr",
-    "pip": "Bild-in-Bild",
-    "recordings": "Aufnahmen",
-    "presets": "Positionen",
   },
   fr: {
     "play": "Regarder",
@@ -159,10 +138,6 @@ const STRINGS = {
     "charging": "En charge",
     "motion": "Mouvement",
     "battery": "Batterie",
-    "more": "Plus",
-    "pip": "Image dans l'image",
-    "recordings": "Enregistrements",
-    "presets": "Positions",
   },
   es: {
     "play": "Ver",
@@ -184,10 +159,6 @@ const STRINGS = {
     "charging": "Cargando",
     "motion": "Movimiento",
     "battery": "Batería",
-    "more": "Más",
-    "pip": "Imagen en imagen",
-    "recordings": "Grabaciones",
-    "presets": "Posiciones",
   },
 };
 
@@ -317,22 +288,6 @@ const STYLE = `
   .btn.glass.flash { background: var(--primary-color); }
   .btn.na { opacity: 0.4; pointer-events: none; }
   .btn.glass.talk.on { background: #ff3b30; }
-  /* Less used buttons (photo, picture-in-picture, recordings) open from "more". */
-  .extra { display: flex; gap: 8px; justify-content: flex-end; pointer-events: auto; }
-  /* PTZ positions: a list over the video, opened from the centre of the pad. */
-  .pbtn.home { left: 37px; top: 37px; }
-  .plist {
-    position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    min-width: 150px; max-width: 80%; max-height: 75%; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 2px; padding: 6px; box-sizing: border-box;
-    border-radius: 14px; pointer-events: auto;
-  }
-  .plist button {
-    all: unset; cursor: pointer; padding: 8px 12px; border-radius: 9px; color: #fff;
-    font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .plist button:hover, .plist button:focus-visible { background: rgba(255, 255, 255, 0.16); }
-  .plist button.on { background: rgba(255, 255, 255, 0.9); color: #1c1c1c; }
   .btn.glass.talk.on ha-icon { color: #fff; }
   /* Small live views: slightly smaller buttons, so they never cover the tags. */
   @container (max-width: 440px) {
@@ -483,13 +438,12 @@ class LiveCameraCard extends HTMLElement {
     this._visible = false;
     this._frames = {}; // entity -> { url, t }: last frame of the live video
     this._sib = { reg: null, t: 0, map: new Map() }; // device siblings, cached
-    this._motionPrev = {};
     this._zoom = { z: 1, x: 0, y: 0 };
     this._onVisibility = () => {
       if (document.visibilityState === "hidden") {
         // Back from another app: the same camera starts again.
         if (this._active) this._resumeCam = this._active;
-        if (!this._inPip()) this._stop();
+        this._stop();
       } else this._resume();
       this._syncMinis();
     };
@@ -508,10 +462,6 @@ class LiveCameraCard extends HTMLElement {
 
   setConfig(config) {
     this._config = { muted: true, player: "auto", mode: "webrtc,mse", ...(config || {}) };
-    for (const [k, v] of [["accent_color", "--lcc-accent"], ["motion_color", "--lcc-motion"], ["live_color", "--lcc-live"]]) {
-      if (this._config[k]) this.style.setProperty(v, String(this._config[k]));
-      else this.style.removeProperty(v);
-    }
     const saved = this._savedMuted();
     this._muted = saved === null ? this._config.muted !== false : saved;
     this._built = false;
@@ -588,16 +538,6 @@ class LiveCameraCard extends HTMLElement {
   connectedCallback() {
     this._checkEditing();
     document.addEventListener("visibilitychange", this._onVisibility);
-    // ?camera=… in the URL (e.g. from a notification) opens that camera.
-    this._onLocation = () => {
-      const cam = this._linkedCam(this._cameras());
-      if (cam && this._visible && cam.entity !== this._active) {
-        this._userPick = Date.now();
-        this._play(cam.entity);
-      }
-    };
-    window.addEventListener("location-changed", this._onLocation);
-    window.addEventListener("popstate", this._onLocation);
     this._onFullscreen = () => {
       const v = this._video(this._player);
       if (v) v.style.objectFit = document.fullscreenElement ? "contain" : "";
@@ -616,7 +556,7 @@ class LiveCameraCard extends HTMLElement {
         // Pick the camera first, so its tile doesn't open a live thumbnail too.
         this._autostart();
         if (this._built) this._update();
-      } else if (!this._inPip()) this._stop();
+      } else this._stop();
       this._syncMinis();
     });
     this._io.observe(this);
@@ -629,8 +569,6 @@ class LiveCameraCard extends HTMLElement {
 
   disconnectedCallback() {
     document.removeEventListener("visibilitychange", this._onVisibility);
-    window.removeEventListener("location-changed", this._onLocation);
-    window.removeEventListener("popstate", this._onLocation);
     document.removeEventListener("fullscreenchange", this._onFullscreen);
     window.removeEventListener("pageshow", this._onPageShow);
     document.removeEventListener("resume", this._onPageShow);
@@ -729,8 +667,6 @@ class LiveCameraCard extends HTMLElement {
           thumbEntity: c.thumbnail_entity || found.sub,
           liveThumb: c.live_thumbnail === true ? true : c.live_thumbnail === false ? false : null,
           talk: c.talk === true,
-          presets: c.presets === false ? null : c.presets || found.presets,
-          recordings: c.recordings === true ? "/media-browser/browser" : c.recordings || null,
           lastImage: found.lastImage,
           controls: (c.controls || [])
             .map((x) => (typeof x === "string" ? { entity: x } : { ...x }))
@@ -771,7 +707,6 @@ class LiveCameraCard extends HTMLElement {
       else if (id.startsWith("binary_sensor.") && !out.connected && dc === "connectivity") out.connected = id;
       else if (id.startsWith("sensor.") && e.translation_key === "last_image") out.lastImage = id;
       else if (id.startsWith("binary_sensor.") && dc === "motion") out.motion = id;
-      else if (id.startsWith("select.") && /preset/.test(id)) out.presets = id; // PTZ positions
       else if (id.startsWith("binary_sensor.") && !out.motion && /(_|^)(motion|person|movimento)(_|$)/.test(id.split(".")[1]))
         out.motion = id;
       else if (id.startsWith("camera.") && id !== entityId && /(_|^)(sd|sub|substream|fluent|low|minor)(_|$)/.test(id.split(".")[1]))
@@ -931,19 +866,12 @@ class LiveCameraCard extends HTMLElement {
             <button class="pbtn left" data-dir="left" aria-label="PTZ left"><ha-icon icon="mdi:chevron-left"></ha-icon></button>
             <button class="pbtn right" data-dir="right" aria-label="PTZ right"><ha-icon icon="mdi:chevron-right"></ha-icon></button>
             <button class="pbtn down" data-dir="down" aria-label="PTZ down"><ha-icon icon="mdi:chevron-down"></ha-icon></button>
-            <button class="pbtn home" title="${this._t("presets")}" aria-label="${this._t("presets")}"><ha-icon icon="mdi:star-outline"></ha-icon></button>
           </div>
-          <div class="plist glass" hidden></div>
           <div class="pill glass"><span class="pname"></span></div>
-          <div class="extra" hidden>
-            <button class="btn glass rec" title="${this._t("recordings")}" aria-label="${this._t("recordings")}"><ha-icon icon="mdi:filmstrip-box-multiple"></ha-icon></button>
-            <button class="btn glass pip" title="${this._t("pip")}" aria-label="${this._t("pip")}"><ha-icon icon="mdi:picture-in-picture-bottom-right"></ha-icon></button>
-            <button class="btn glass snap" title="${this._t("snapshot")}" aria-label="${this._t("snapshot")}"><ha-icon icon="mdi:camera"></ha-icon></button>
-          </div>
           <div class="ctrls">
             <button class="btn glass talk" title="${this._t("talk")}" aria-label="${this._t("talk")}" hidden><ha-icon icon="mdi:microphone"></ha-icon></button>
             <button class="btn glass ptz" title="PTZ" aria-label="PTZ"><ha-icon icon="mdi:arrow-all"></ha-icon></button>
-            <button class="btn glass more" title="${this._t("more")}" aria-label="${this._t("more")}"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>
+            <button class="btn glass snap" title="${this._t("snapshot")}" aria-label="${this._t("snapshot")}"><ha-icon icon="mdi:camera"></ha-icon></button>
             <button class="btn glass mute" aria-label="${this._t("mute")}"><ha-icon></ha-icon></button>
             <button class="btn glass full" title="${this._t("fullscreen")}" aria-label="${this._t("fullscreen")}"><ha-icon icon="mdi:fullscreen"></ha-icon></button>
           </div>
@@ -953,16 +881,6 @@ class LiveCameraCard extends HTMLElement {
     const $ = (sel) => root.querySelector(sel);
     $(".mute").addEventListener("click", () => this._toggleMute());
     $(".snap").addEventListener("click", () => this._snapshot());
-    $(".pip").addEventListener("click", () => this._pip());
-    $(".rec").addEventListener("click", () => this._openRecordings());
-    $(".more").addEventListener("click", () => {
-      this._moreOpen = !this._moreOpen;
-      this._update();
-    });
-    $(".home").addEventListener("click", () => {
-      this._presetsOpen = !this._presetsOpen;
-      this._update();
-    });
     $(".talk").addEventListener("click", () => this._toggleTalk());
     this._setupGestures($(".viewer"));
     $(".full").addEventListener("click", () => this._fullscreen());
@@ -1027,29 +945,7 @@ class LiveCameraCard extends HTMLElement {
         img.hidden = true;
         tile.querySelector(".placeholder").hidden = false;
       });
-      // Tap: watch it. Long press: Home Assistant's details (history, settings).
-      let timer = null;
-      let long = false;
-      const cancel = () => clearTimeout(timer);
-      tile.addEventListener("pointerdown", () => {
-        long = false;
-        cancel();
-        timer = setTimeout(() => {
-          long = true;
-          this._moreInfo(cam.entity);
-        }, 550);
-      });
-      for (const ev of ["pointerup", "pointerleave", "pointercancel"]) tile.addEventListener(ev, cancel);
-      tile.addEventListener("contextmenu", (e) => e.preventDefault());
-      tile.addEventListener("click", (e) => {
-        if (long) {
-          long = false;
-          e.preventDefault();
-          return;
-        }
-        this._userPick = Date.now();
-        this._play(cam.entity);
-      });
+      tile.addEventListener("click", () => this._play(cam.entity));
       strip.appendChild(tile);
     }
     // Thumbnails per row: all on one row up to 3 cameras, then 2 per row.
@@ -1080,7 +976,7 @@ class LiveCameraCard extends HTMLElement {
     // Entities whose changes matter (see _relevantChanged).
     const watch = new Set();
     for (const cam of cams) {
-      for (const id of [cam.entity, cam.battery, cam.connected, cam.charging, cam.motion, cam.lastImage, cam.thumbEntity, cam.presets])
+      for (const id of [cam.entity, cam.battery, cam.connected, cam.charging, cam.motion, cam.lastImage, cam.thumbEntity])
         if (id) watch.add(id);
       for (const c of cam.controls) watch.add(c.entity);
       for (const id of Object.values(cam.ptz || {})) if (id) watch.add(id);
@@ -1097,7 +993,6 @@ class LiveCameraCard extends HTMLElement {
       const mot = this._state(cam.motion);
       const moving = !!mot && mot.state === "on";
       tile.classList.toggle("motion", moving);
-      this._onMotion(cam, moving);
       tile.classList.toggle("unavailable", status === "na");
       tile.querySelector(".name").textContent = cam.name;
       const dot = tile.querySelector(".dot");
@@ -1186,52 +1081,8 @@ class LiveCameraCard extends HTMLElement {
     this._minis = {};
   }
 
-  /** With `motion_switch`, a camera that starts detecting motion takes the screen. */
-  _onMotion(cam, moving) {
-    const was = this._motionPrev[cam.entity];
-    this._motionPrev[cam.entity] = moving;
-    if (!this._config.motion_switch || !moving || was !== false) return;
-    if (!this._visible || cam.entity === this._active) return;
-    // Don't take the screen from a camera the user just picked.
-    if (this._userPick && Date.now() - this._userPick < 20000) return;
-    setTimeout(() => this._play(cam.entity), 0);
-  }
-
-  _moreInfo(entityId) {
-    this.dispatchEvent(
-      new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true })
-    );
-  }
-
   /** Camera that opens with the card: the autoplay one, else the first. */
-  /** The camera named by ?camera= in the page address, if it is in this card. */
-  _linkedCam(cams) {
-    let want = null;
-    try {
-      want = new URLSearchParams(window.location.search).get("camera");
-      if (!want) {
-        const h = window.location.hash;
-        const q = h.indexOf("?");
-        if (q >= 0) want = new URLSearchParams(h.slice(q + 1)).get("camera");
-      }
-    } catch (e) {
-      want = null;
-    }
-    if (!want) return null;
-    const w = want.toLowerCase();
-    return (
-      cams.find(
-        (c) =>
-          c.entity.toLowerCase() === w ||
-          c.entity.toLowerCase() === `camera.${w}` ||
-          c.name.toLowerCase() === w
-      ) || null
-    );
-  }
-
   _previewCam(cams) {
-    const linked = this._linkedCam(cams);
-    if (linked) return linked;
     const id = this._config.autoplay;
     const want = id && cams.find((c) => c.entity === id || c.name === id);
     // Skip cameras that are unavailable, unless none is available.
@@ -1280,32 +1131,16 @@ class LiveCameraCard extends HTMLElement {
     talk.hidden = !(active && active.talk && this._usesWebrtc() && window.isSecureContext);
     talk.classList.toggle("on", !!this._talking);
     talk.setAttribute("aria-pressed", String(!!this._talking));
-    const snapOk = this._config.snapshot !== false;
-    const pipOk = this._pipSupported();
-    const recOk = !!(active && active.recordings);
-    root.querySelector(".snap").hidden = !snapOk;
-    root.querySelector(".pip").hidden = !pipOk;
-    root.querySelector(".rec").hidden = !recOk;
-    const more = root.querySelector(".more");
-    more.hidden = !(snapOk || pipOk || recOk);
-    if (more.hidden || state !== "playing") this._moreOpen = false;
-    more.classList.toggle("on", !!this._moreOpen);
-    root.querySelector(".extra").hidden = !this._moreOpen;
+    root.querySelector(".snap").hidden = this._config.snapshot === false;
     const fs = !!document.fullscreenElement;
     root.querySelector(".full ha-icon").setAttribute("icon", fs ? "mdi:fullscreen-exit" : "mdi:fullscreen");
-    const presetSt = active && this._state(active.presets);
-    const presetOpts = (presetSt && presetSt.attributes.options) || [];
-    const ptz = active && (this._hasPtz(active) || presetOpts.length > 0);
+    const ptz = active && this._hasPtz(active);
     root.querySelector(".ptz").hidden = !ptz;
     root.querySelector(".ptz").classList.toggle("on", !!(ptz && this._padOpen));
     const pad = root.querySelector(".pad");
     pad.hidden = !(ptz && this._padOpen && state === "playing");
     if (!pad.hidden)
       for (const b of pad.querySelectorAll(".pbtn[data-dir]")) b.hidden = !this._state((active.ptz || {})[b.dataset.dir]);
-    root.querySelector(".home").hidden = !presetOpts.length;
-    if (pad.hidden || !presetOpts.length) this._presetsOpen = false;
-    root.querySelector(".home").classList.toggle("on", !!this._presetsOpen);
-    this._updatePresets(active, presetSt, presetOpts);
     this._updateControls(cam);
     this._layout(cam);
     const mute = root.querySelector(".mute");
@@ -1348,13 +1183,12 @@ class LiveCameraCard extends HTMLElement {
     const pill = root.querySelector(".pill");
     const ents = root.querySelector(".ents");
     const ctrls = root.querySelector(".ctrls");
-    const extra = root.querySelector(".extra");
     const slots = {};
     for (const sl of root.querySelectorAll(".slot")) slots[sl.classList[1]] = [];
     slots["top-right"].push(ents);
     if (live !== "hidden") slots[live].push(tag);
     if (name !== "hidden") slots[name].push(pill);
-    slots["bottom-right"].push(extra, ctrls);
+    slots["bottom-right"].push(ctrls);
     // Bottom slots grow upwards: keep the buttons at the very bottom.
     for (const [pos, items] of Object.entries(slots)) {
       const sl = root.querySelector(`.slot.${pos}`);
@@ -1365,82 +1199,6 @@ class LiveCameraCard extends HTMLElement {
     if (name === "hidden") viewer.appendChild(pill);
     tag.style.display = live === "hidden" ? "none" : "";
     pill.style.display = name === "hidden" ? "none" : "";
-  }
-
-  /** PTZ positions saved on the camera (a select entity), as a list over the video. */
-  _updatePresets(cam, st, options) {
-    const box = this.shadowRoot.querySelector(".plist");
-    box.hidden = !this._presetsOpen;
-    if (box.hidden) return;
-    const key = `${cam.presets}|${options.join("|")}|${st.state}`;
-    if (box.dataset.key === key) return;
-    box.dataset.key = key;
-    box.innerHTML = "";
-    for (const opt of options) {
-      const b = document.createElement("button");
-      b.textContent = opt;
-      b.classList.toggle("on", opt === st.state);
-      b.addEventListener("click", () => {
-        this._hass.callService("select", "select_option", { entity_id: cam.presets, option: opt });
-        this._presetsOpen = false;
-        this._update();
-      });
-      box.appendChild(b);
-    }
-  }
-
-  _pipSupported() {
-    return !!(
-      document.pictureInPictureEnabled ||
-      (window.HTMLVideoElement && "webkitSetPresentationMode" in HTMLVideoElement.prototype)
-    );
-  }
-
-  _inPip() {
-    const v = this._video(this._player);
-    return !!(
-      v &&
-      (document.pictureInPictureElement || v.webkitPresentationMode === "picture-in-picture")
-    );
-  }
-
-  /** The live video in a small floating window, on top of everything else. */
-  _pip() {
-    const v = this._video(this._player);
-    if (!v) return;
-    this._moreOpen = false;
-    if (!v._lccPip) {
-      v._lccPip = true;
-      // Back from the floating window with the pop-up closed: stop the video.
-      v.addEventListener("leavepictureinpicture", () => {
-        if (!this._visible || document.visibilityState === "hidden") this._stop();
-      });
-    }
-    if (document.pictureInPictureElement) {
-      document.exitPictureInPicture().catch(() => {});
-    } else if (v.requestPictureInPicture) {
-      v.requestPictureInPicture().catch(() => {});
-    } else if (v.webkitSetPresentationMode) {
-      v.webkitSetPresentationMode(
-        v.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture"
-      );
-    }
-    this._update();
-  }
-
-  /** Recordings: open the page set in `recordings` (e.g. the media browser). */
-  _openRecordings() {
-    const cam = this._cameras().find((c) => c.entity === this._active);
-    if (!cam || !cam.recordings) return;
-    this._moreOpen = false;
-    const url = String(cam.recordings);
-    if (/^https?:/.test(url)) {
-      window.open(url, "_blank", "noopener");
-      return;
-    }
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    window.history.pushState(null, "", url);
-    window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
   }
 
   /** Entity buttons (floodlight, privacy, siren…) in the video's top-right corner. */
@@ -1923,6 +1681,12 @@ class LiveCameraCard extends HTMLElement {
 
 const EDITOR_LABELS = {
   it: {
+    sec_play: "Riproduzione",
+    sec_thumbs: "Miniature",
+    sec_labels: "Etichette sul video",
+    sec_advanced: "Avanzate",
+    connect_timeout: "Attesa connessione",
+    help_connect_timeout: "Secondi prima di \"Non raggiungibile\"",
     cameras: "Telecamere",
     autoplay: "All'apertura",
     muted: "Audio spento",
@@ -1972,8 +1736,6 @@ const EDITOR_LABELS = {
     help_autoplay: "Vuoto: la prima",
     help_mode: "Automatico: WebRTC, se non disponibile MSE",
     help_player: "Automatico: WebRTC Camera se installata",
-    motion_switch: "Mostra il movimento",
-    help_motion_switch: "Passa da sola alla telecamera che rileva movimento",
     snapshot: "Pulsante foto",
     help_snapshot: "Salva una foto del video sul dispositivo",
     motion: "Movimento",
@@ -1986,23 +1748,19 @@ const EDITOR_LABELS = {
     lt_photo: "Foto",
     talk: "Parla",
     help_talk: "Microfono verso la telecamera (WebRTC, audio bidirezionale)",
-    presets: "Posizioni PTZ",
-    help_presets: "Vuoto: trovate sul dispositivo",
-    recordings: "Registrazioni",
-    help_recordings: "Pagina da aprire, es. /media-browser/browser",
     thumbnail_layout: "Miniature",
     layout_auto: "Automatico",
     layout_grid: "Griglia",
     layout_row: "Fila scorrevole",
     help_thumbnail_layout: "Automatico: fila scorrevole da 9 telecamere",
-    accent_color: "Colore selezione",
-    motion_color: "Colore movimento",
-    live_color: "Colore LIVE",
-    help_accent_color: "Vuoto: colore del tema. Es. #ff9800",
-    help_motion_color: "Vuoto: arancione",
-    help_live_color: "Vuoto: rosso",
   },
   en: {
+    sec_play: "Playback",
+    sec_thumbs: "Thumbnails",
+    sec_labels: "Labels on the video",
+    sec_advanced: "Advanced",
+    connect_timeout: "Connection wait",
+    help_connect_timeout: "Seconds before \"Unreachable\"",
     cameras: "Cameras",
     autoplay: "On open",
     muted: "Muted",
@@ -2052,8 +1810,6 @@ const EDITOR_LABELS = {
     help_autoplay: "Empty: the first one",
     help_mode: "Automatic: WebRTC, else MSE",
     help_player: "Automatic: WebRTC Camera if installed",
-    motion_switch: "Follow motion",
-    help_motion_switch: "Switch by itself to the camera that detects motion",
     snapshot: "Snapshot button",
     help_snapshot: "Save a photo of the video to the device",
     motion: "Motion",
@@ -2066,23 +1822,19 @@ const EDITOR_LABELS = {
     lt_photo: "Photo",
     talk: "Talk",
     help_talk: "Microphone to the camera (WebRTC, two-way audio)",
-    presets: "PTZ positions",
-    help_presets: "Empty: found on the device",
-    recordings: "Recordings",
-    help_recordings: "Page to open, e.g. /media-browser/browser",
     thumbnail_layout: "Thumbnails",
     layout_auto: "Automatic",
     layout_grid: "Grid",
     layout_row: "Scrolling row",
     help_thumbnail_layout: "Automatic: scrolling row from 9 cameras",
-    accent_color: "Selection colour",
-    motion_color: "Motion colour",
-    live_color: "LIVE colour",
-    help_accent_color: "Empty: the theme's colour. E.g. #ff9800",
-    help_motion_color: "Empty: amber",
-    help_live_color: "Empty: red",
   },
   de: {
+    "sec_play": "Wiedergabe",
+    "sec_thumbs": "Vorschaubilder",
+    "sec_labels": "Beschriftungen im Video",
+    "sec_advanced": "Erweitert",
+    "connect_timeout": "Verbindungswartezeit",
+    "help_connect_timeout": "Sekunden bis \"Nicht erreichbar\"",
     "cameras": "Kameras",
     "autoplay": "Beim Öffnen",
     "muted": "Stumm",
@@ -2128,8 +1880,6 @@ const EDITOR_LABELS = {
     "help_autoplay": "Leer: die erste",
     "help_mode": "Automatisch: WebRTC, sonst MSE",
     "help_player": "Automatisch: WebRTC Camera, falls installiert",
-    "motion_switch": "Bewegung folgen",
-    "help_motion_switch": "Wechselt selbst zur Kamera, die Bewegung erkennt",
     "snapshot": "Foto-Taste",
     "help_snapshot": "Speichert ein Foto des Videos auf dem Gerät",
     "motion": "Bewegung",
@@ -2142,23 +1892,19 @@ const EDITOR_LABELS = {
     "lt_photo": "Foto",
     "talk": "Sprechen",
     "help_talk": "Mikrofon zur Kamera (WebRTC, Gegensprechen)",
-    "presets": "PTZ-Positionen",
-    "help_presets": "Leer: am Gerät gefunden",
-    "recordings": "Aufnahmen",
-    "help_recordings": "Zu öffnende Seite, z. B. /media-browser/browser",
     "thumbnail_layout": "Vorschaubilder",
     "layout_auto": "Automatisch",
     "layout_grid": "Raster",
     "layout_row": "Scrollende Reihe",
     "help_thumbnail_layout": "Automatisch: scrollende Reihe ab 9 Kameras",
-    "accent_color": "Auswahlfarbe",
-    "motion_color": "Bewegungsfarbe",
-    "live_color": "LIVE-Farbe",
-    "help_accent_color": "Leer: Farbe des Themes. Z. B. #ff9800",
-    "help_motion_color": "Leer: Bernstein",
-    "help_live_color": "Leer: Rot",
   },
   fr: {
+    "sec_play": "Lecture",
+    "sec_thumbs": "Miniatures",
+    "sec_labels": "Étiquettes sur la vidéo",
+    "sec_advanced": "Avancé",
+    "connect_timeout": "Attente de connexion",
+    "help_connect_timeout": "Secondes avant \"Injoignable\"",
     "cameras": "Caméras",
     "autoplay": "À l'ouverture",
     "muted": "Son coupé",
@@ -2204,8 +1950,6 @@ const EDITOR_LABELS = {
     "help_autoplay": "Vide : la première",
     "help_mode": "Automatique : WebRTC, sinon MSE",
     "help_player": "Automatique : WebRTC Camera si installée",
-    "motion_switch": "Suivre le mouvement",
-    "help_motion_switch": "Passe seule à la caméra qui détecte un mouvement",
     "snapshot": "Bouton photo",
     "help_snapshot": "Enregistre une photo de la vidéo sur l'appareil",
     "motion": "Mouvement",
@@ -2218,23 +1962,19 @@ const EDITOR_LABELS = {
     "lt_photo": "Photo",
     "talk": "Parler",
     "help_talk": "Micro vers la caméra (WebRTC, audio bidirectionnel)",
-    "presets": "Positions PTZ",
-    "help_presets": "Vide : trouvées sur l'appareil",
-    "recordings": "Enregistrements",
-    "help_recordings": "Page à ouvrir, p. ex. /media-browser/browser",
     "thumbnail_layout": "Vignettes",
     "layout_auto": "Automatique",
     "layout_grid": "Grille",
     "layout_row": "Rangée défilante",
     "help_thumbnail_layout": "Automatique : rangée défilante dès 9 caméras",
-    "accent_color": "Couleur de sélection",
-    "motion_color": "Couleur du mouvement",
-    "live_color": "Couleur DIRECT",
-    "help_accent_color": "Vide : couleur du thème. P. ex. #ff9800",
-    "help_motion_color": "Vide : ambre",
-    "help_live_color": "Vide : rouge",
   },
   es: {
+    "sec_play": "Reproducción",
+    "sec_thumbs": "Miniaturas",
+    "sec_labels": "Etiquetas en el vídeo",
+    "sec_advanced": "Avanzado",
+    "connect_timeout": "Espera de conexión",
+    "help_connect_timeout": "Segundos antes de \"Inalcanzable\"",
     "cameras": "Cámaras",
     "autoplay": "Al abrir",
     "muted": "Silenciado",
@@ -2280,8 +2020,6 @@ const EDITOR_LABELS = {
     "help_autoplay": "Vacío: la primera",
     "help_mode": "Automático: WebRTC, si no MSE",
     "help_player": "Automático: WebRTC Camera si está instalada",
-    "motion_switch": "Seguir el movimiento",
-    "help_motion_switch": "Cambia sola a la cámara que detecta movimiento",
     "snapshot": "Botón de foto",
     "help_snapshot": "Guarda una foto del vídeo en el dispositivo",
     "motion": "Movimiento",
@@ -2294,21 +2032,11 @@ const EDITOR_LABELS = {
     "lt_photo": "Foto",
     "talk": "Hablar",
     "help_talk": "Micrófono hacia la cámara (WebRTC, audio bidireccional)",
-    "presets": "Posiciones PTZ",
-    "help_presets": "Vacío: encontradas en el dispositivo",
-    "recordings": "Grabaciones",
-    "help_recordings": "Página que abrir, p. ej. /media-browser/browser",
     "thumbnail_layout": "Miniaturas",
     "layout_auto": "Automático",
     "layout_grid": "Cuadrícula",
     "layout_row": "Fila desplazable",
     "help_thumbnail_layout": "Automático: fila desplazable desde 9 cámaras",
-    "accent_color": "Color de selección",
-    "motion_color": "Color de movimiento",
-    "live_color": "Color EN VIVO",
-    "help_accent_color": "Vacío: color del tema. P. ej. #ff9800",
-    "help_motion_color": "Vacío: ámbar",
-    "help_live_color": "Vacío: rojo",
   },
 };
 
@@ -2352,14 +2080,28 @@ class LiveCameraCardEditor extends HTMLElement {
     };
   }
 
+  _select(values, label) {
+    return { select: { mode: "dropdown", options: values.map((v) => ({ value: v, label: label(v) })) } };
+  }
+
+  /** A collapsible group of options, stored at the top level of the config. */
+  _section(name, icon, schema, expanded = false) {
+    return { type: "expandable", name, flatten: true, title: this._l(name), icon, expanded, schema };
+  }
+
   /** One collapsible section per chosen camera. */
   _cameraSections() {
     const list = (this._config.cameras || []).map((x) => (typeof x === "string" ? { entity: x } : x));
+    const domain = (d) => ({ entity: { filter: { domain: d } } });
     return list
       .filter((c) => c && c.entity)
       .map((c) => {
         const st = this._hass && this._hass.states[c.entity];
         const title = c.name || (st && st.attributes.friendly_name) || c.entity;
+        const icons = (c.controls || [])
+          .map((k) => (typeof k === "string" ? k : k && k.entity))
+          .filter(Boolean)
+          .map((e) => ({ name: `icon_${e}`, selector: { icon: {} } }));
         return {
           type: "expandable",
           name: `cam_${c.entity}`,
@@ -2373,54 +2115,37 @@ class LiveCameraCardEditor extends HTMLElement {
               schema: [
                 { name: "live_position", selector: this._posSelector(true) },
                 { name: "name_position", selector: this._posSelector(true) },
+                { name: "thumbnail_entity", selector: domain("camera") },
+                { name: "live_thumbnail", selector: this._select(["default", "live", "photo"], (v) => this._l(`lt_${v}`)) },
+              ],
+            },
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                { name: "battery", selector: domain("sensor") },
+                { name: "charging", selector: domain("binary_sensor") },
+                { name: "connected", selector: domain("binary_sensor") },
+                { name: "motion", selector: domain("binary_sensor") },
               ],
             },
             { name: "controls", selector: { entity: { multiple: true } } },
-            // One icon field per chosen button (empty = the entity's own icon).
-            ...(c.controls || [])
-              .map((k) => (typeof k === "string" ? k : k && k.entity))
-              .filter(Boolean)
-              .map((e) => ({ name: `icon_${e}`, selector: { icon: {} } })),
+            ...(icons.length ? [{ type: "grid", name: "", schema: icons }] : []),
             {
               type: "grid",
               name: "",
               schema: [
-                { name: "battery", selector: { entity: { filter: { domain: "sensor" } } } },
-                { name: "connected", selector: { entity: { filter: { domain: "binary_sensor" } } } },
-                { name: "charging", selector: { entity: { filter: { domain: "binary_sensor" } } } },
-              ],
-            },
-            {
-              type: "grid",
-              name: "",
-              schema: [
-                { name: "motion", selector: { entity: { filter: { domain: "binary_sensor" } } } },
-                { name: "thumbnail_entity", selector: { entity: { filter: { domain: "camera" } } } },
-                {
-                  name: "live_thumbnail",
-                  selector: {
-                    select: {
-                      mode: "dropdown",
-                      options: ["default", "live", "photo"].map((v) => ({ value: v, label: this._l(`lt_${v}`) })),
-                    },
-                  },
-                },
                 { name: "talk", selector: { boolean: {} } },
-                { name: "presets", selector: { entity: { filter: { domain: "select" } } } },
-                { name: "recordings", selector: { text: {} } },
+                { name: "ptz_off", selector: { boolean: {} } },
               ],
             },
-            { name: "ptz_off", selector: { boolean: {} } },
             ...(c.ptz === false
               ? []
               : [
                   {
                     type: "grid",
                     name: "",
-                    schema: ["up", "down", "left", "right"].map((d) => ({
-                      name: `ptz_${d}`,
-                      selector: { entity: { filter: { domain: "button" } } },
-                    })),
+                    schema: ["up", "down", "left", "right"].map((d) => ({ name: `ptz_${d}`, selector: domain("button") })),
                   },
                 ]),
           ],
@@ -2430,92 +2155,67 @@ class LiveCameraCardEditor extends HTMLElement {
 
   _schema() {
     const filter = { domain: "camera" };
+    const c = this._config;
     return [
       { name: "cameras", selector: { entity: { multiple: true, filter } } },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "autostart", selector: { boolean: {} } },
-          { name: "muted", selector: { boolean: {} } },
-          { name: "motion_switch", selector: { boolean: {} } },
-          { name: "snapshot", selector: { boolean: {} } },
-        ],
-      },
-      ...(this._config.autoplay === false
-        ? []
-        : [{ name: "autoplay", selector: { entity: { filter } } }]),
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "live_thumbs", selector: { boolean: {} } },
-          ...(String(this._config.thumbnail_refresh).toLowerCase() === "live"
-            ? []
-            : [
-                {
-                  name: "thumbnail_refresh",
-                  selector: { number: { min: 0, max: 3600, step: 5, mode: "box", unit_of_measurement: "s" } },
-                },
-              ]),
-          {
-            name: "columns",
-            selector: {
-              select: {
-                mode: "dropdown",
-                options: ["auto", "1", "2", "3", "4"].map((v) => ({
-                  value: v,
-                  label: v === "auto" ? this._l("columns_auto") : v,
-                })),
-              },
+      this._section("sec_play", "mdi:play-circle-outline", [
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "autostart", selector: { boolean: {} } },
+            { name: "muted", selector: { boolean: {} } },
+            { name: "snapshot", selector: { boolean: {} } },
+          ],
+        },
+        ...(c.autoplay === false ? [] : [{ name: "autoplay", selector: { entity: { filter } } }]),
+      ], true),
+      this._section("sec_thumbs", "mdi:view-grid-outline", [
+        { name: "live_thumbs", selector: { boolean: {} } },
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            ...(String(c.thumbnail_refresh).toLowerCase() === "live"
+              ? []
+              : [
+                  {
+                    name: "thumbnail_refresh",
+                    selector: { number: { min: 0, max: 3600, step: 5, mode: "box", unit_of_measurement: "s" } },
+                  },
+                ]),
+            {
+              name: "columns",
+              selector: this._select(["auto", "1", "2", "3", "4"], (v) => (v === "auto" ? this._l("columns_auto") : v)),
             },
-          },
-          {
-            name: "player",
-            selector: {
-              select: {
-                mode: "dropdown",
-                options: ["auto", "webrtc", "native"].map((v) => ({
-                  value: v,
-                  label: this._l(`player_${v}`),
-                })),
-              },
+            { name: "thumbnail_layout", selector: this._select(["auto", "grid", "row"], (v) => this._l(`layout_${v}`)) },
+          ],
+        },
+      ]),
+      this._section("sec_labels", "mdi:label-outline", [
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "live_position", selector: this._posSelector(false) },
+            { name: "name_position", selector: this._posSelector(false) },
+          ],
+        },
+      ]),
+      this._section("sec_advanced", "mdi:cog-outline", [
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "player", selector: this._select(["auto", "webrtc", "native"], (v) => this._l(`player_${v}`)) },
+            { name: "mode", selector: this._select(["webrtc,mse", "mse", "webrtc", "mse,webrtc"], (v) => this._l(`mode_${v}`)) },
+            {
+              name: "connect_timeout",
+              selector: { number: { min: 5, max: 120, step: 5, mode: "box", unit_of_measurement: "s" } },
             },
-          },
-          {
-            name: "mode",
-            selector: {
-              select: {
-                mode: "dropdown",
-                options: ["webrtc,mse", "mse", "webrtc", "mse,webrtc"].map((v) => ({
-                  value: v,
-                  label: this._l(`mode_${v}`),
-                })),
-              },
-            },
-          },
-          { name: "live_position", selector: this._posSelector(false) },
-          { name: "name_position", selector: this._posSelector(false) },
-          {
-            name: "thumbnail_layout",
-            selector: {
-              select: {
-                mode: "dropdown",
-                options: ["auto", "grid", "row"].map((v) => ({ value: v, label: this._l(`layout_${v}`) })),
-              },
-            },
-          },
-        ],
-      },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "accent_color", selector: { text: {} } },
-          { name: "motion_color", selector: { text: {} } },
-          { name: "live_color", selector: { text: {} } },
-        ],
-      },
+          ],
+        },
+      ]),
       ...this._cameraSections(),
     ];
   }
@@ -2532,12 +2232,9 @@ class LiveCameraCardEditor extends HTMLElement {
       muted: c.muted !== false,
       player: c.player || "auto",
       mode: c.mode || "webrtc,mse",
+      connect_timeout: Number(c.connect_timeout) > 0 ? Number(c.connect_timeout) : 30,
       columns: parseInt(c.columns, 10) ? String(parseInt(c.columns, 10)) : "auto",
-      motion_switch: c.motion_switch === true,
       thumbnail_layout: ["grid", "row"].includes(c.thumbnail_layout) ? c.thumbnail_layout : "auto",
-      accent_color: c.accent_color || "",
-      motion_color: c.motion_color || "",
-      live_color: c.live_color || "",
       snapshot: c.snapshot !== false,
       live_position: POSITIONS.includes(c.live_position) ? c.live_position : DEFAULT_LIVE,
       name_position: POSITIONS.includes(c.name_position) ? c.name_position : DEFAULT_NAME,
@@ -2557,8 +2254,6 @@ class LiveCameraCardEditor extends HTMLElement {
         thumbnail_entity: cam.thumbnail_entity || "",
         live_thumbnail: cam.live_thumbnail === true ? "live" : cam.live_thumbnail === false ? "photo" : "default",
         talk: cam.talk === true,
-        presets: typeof cam.presets === "string" ? cam.presets : "",
-        recordings: cam.recordings === true ? "/media-browser/browser" : cam.recordings || "",
         ptz_off: cam.ptz === false,
       };
       const sec = data[`cam_${cam.entity}`];
@@ -2605,6 +2300,15 @@ class LiveCameraCardEditor extends HTMLElement {
   }
 
   _changed(value) {
+    // Fields of sections that older Home Assistant versions nest.
+    for (const k of ["sec_play", "sec_thumbs", "sec_labels", "sec_advanced"]) {
+      if (value[k] && typeof value[k] === "object") {
+        const nested = value[k];
+        value = { ...value };
+        delete value[k];
+        for (const [f, v] of Object.entries(nested)) if (!/^(cam_|sec_)/.test(f) && f !== "cameras") value[f] = v;
+      }
+    }
     const old = this._config;
     const byEntity = {};
     for (const x of old.cameras || []) {
@@ -2644,10 +2348,8 @@ class LiveCameraCardEditor extends HTMLElement {
         else delete cam.live_thumbnail;
         if (sec.talk) cam.talk = true;
         else delete cam.talk;
-        for (const k of ["presets", "recordings"]) {
-          if (sec[k]) cam[k] = sec[k];
-          else if (cam[k] !== false) delete cam[k];
-        }
+        delete cam.presets;
+        delete cam.recordings;
         if (sec.ptz_off) cam.ptz = false;
         else {
           const ptz = {};
@@ -2670,16 +2372,15 @@ class LiveCameraCardEditor extends HTMLElement {
     } else delete config.thumbnail_refresh;
     if (value.muted === false) config.muted = false;
     else delete config.muted;
-    if (value.motion_switch) config.motion_switch = true;
-    else delete config.motion_switch;
+    const timeout = Number(value.connect_timeout);
+    if (Number.isFinite(timeout) && timeout > 0 && timeout !== 30) config.connect_timeout = timeout;
+    else delete config.connect_timeout;
     if (value.snapshot === false) config.snapshot = false;
     else delete config.snapshot;
     if (value.thumbnail_layout && value.thumbnail_layout !== "auto") config.thumbnail_layout = value.thumbnail_layout;
     else delete config.thumbnail_layout;
-    for (const k of ["accent_color", "motion_color", "live_color"]) {
-      if (value[k]) config[k] = value[k];
-      else delete config[k];
-    }
+    // Options that no longer exist.
+    for (const k of ["motion_switch", "accent_color", "motion_color", "live_color"]) delete config[k];
     if (value.player && value.player !== "auto") config.player = value.player;
     else delete config.player;
     if (value.mode && value.mode !== "webrtc,mse") config.mode = value.mode;
@@ -2712,10 +2413,4 @@ if (!customElements.get("live-camera-card")) {
     documentationURL: "https://github.com/domotica-lab/live-camera-card",
   });
   console.info(`%c LIVE-CAMERA-CARD %c ${VERSION} `, "color:white;background:#0a84ff", "");
-}
-
-// Old name, from when the card shipped with Neolink Local: keeps existing
-// dashboards working. Use `custom:live-camera-card` in new ones.
-if (!customElements.get("neolink-camera-card")) {
-  customElements.define("neolink-camera-card", class extends LiveCameraCard {});
 }

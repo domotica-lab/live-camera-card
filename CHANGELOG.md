@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.3.0
+
+Card più semplice: tolte le funzioni poco usate, editor riordinato.
+
+- **Editor visuale riordinato:** le opzioni sono raccolte in sezioni
+  richiudibili (Riproduzione, Miniature, Etichette sul video, Avanzate), con i
+  campi affiancati a due a due. Ogni telecamera ha una sezione più ordinata
+  (posizioni e miniatura, sensori, pulsanti, PTZ). Nuovo campo "Attesa
+  connessione" (`connect_timeout`).
+- **Pulsante foto direttamente sul video:** il menu "⋯" non c'è più.
+- **Tolti:** pressione lunga sulla miniatura (dettagli di Home Assistant),
+  `motion_switch`, posizioni PTZ salvate (`presets`), finestra mobile
+  (picture-in-picture), pulsante Registrazioni (`recordings`), link diretto
+  `?camera=`, colori personalizzati (`accent_color`, `motion_color`,
+  `live_color`) e il vecchio nome `custom:neolink-camera-card`.
+- Le opzioni tolte, se restano nel YAML, vengono ignorate; l'editor le
+  cancella al primo salvataggio. Chi usava ancora `custom:neolink-camera-card`
+  deve scrivere `custom:live-camera-card`.
+
 ## 1.2.3
 
 - **Niente più caricamento infinito al ritorno da un'altra app:** quando

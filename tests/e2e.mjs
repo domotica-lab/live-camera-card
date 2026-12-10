@@ -74,13 +74,11 @@ await sleep(1300);
 await page.mouse.up();
 const presses = await page.evaluate(() => window.CALLS.filter((c) => c.includes("move_right")).length);
 check("holding an arrow keeps moving", presses >= 3, `${presses} presses`);
-await card((c) => c.shadowRoot.querySelector(".pbtn.home").click());
-await sleep(100);
-await card((c) => c.shadowRoot.querySelectorAll(".plist button")[1].click());
 check(
-  "PTZ position selected",
-  (await page.evaluate(() => window.CALLS)).includes("select.select_option:select.tapo_move_to_preset=Sofa")
+  "no presets, PiP, recordings or more menu",
+  await card((c) => [".pbtn.home", ".plist", ".pip", ".rec", ".more", ".extra"].every((s) => !c.shadowRoot.querySelector(s)))
 );
+check("photo button right on the video", await card((c) => !!c.shadowRoot.querySelector(".ctrls .snap:not([hidden])")));
 
 // Zoom with the mouse wheel; no swipe
 const vb = await card((c) => {
@@ -185,10 +183,10 @@ await mount({ cameras: CAMS, autoplay: "camera.giardino", connect_timeout: 3 }, 
 check("unreachable camera says so", (await card((c) => c.shadowRoot.querySelector(".tag").textContent)) === "Unreachable");
 await page.evaluate(() => (window.DEAD = []));
 
-// Link from a notification
+// The address no longer picks the camera
 await page.goto(url + "?camera=tapo_hd_stream");
 await mount({ cameras: CAMS });
-check("?camera= opens that camera", (await card((c) => c._active)) === "camera.tapo_hd_stream");
+check("?camera= is ignored", (await card((c) => c._active)) === "camera.portone");
 
 // Live thumbnails use the SD stream
 await page.goto(url);
@@ -199,10 +197,11 @@ check("live thumbnail uses the SD stream", (await page.evaluate(() => window.OPE
 // Visual editor round trip
 const cfg = await page.evaluate(() => {
   const ed = document.createElement("live-camera-card-editor");
-  ed.setConfig({ cameras: ["camera.tapo_hd_stream"] });
+  ed.setConfig({ cameras: ["camera.tapo_hd_stream"], motion_switch: true, accent_color: "#f00" });
+  ed._schema();
   const v = ed._formData();
-  v.motion_switch = true;
-  v.thumbnail_layout = "row";
+  v.connect_timeout = 45;
+  v.sec_thumbs = { thumbnail_layout: "row" }; // older Home Assistant: nested section
   v["cam_camera.tapo_hd_stream"] = { ...v["cam_camera.tapo_hd_stream"], live_thumbnail: "photo", talk: true };
   let out = null;
   ed.addEventListener("config-changed", (e) => (out = e.detail.config));
@@ -211,7 +210,8 @@ const cfg = await page.evaluate(() => {
 });
 check(
   "editor writes the options",
-  cfg && cfg.motion_switch === true && cfg.thumbnail_layout === "row" &&
+  cfg && cfg.connect_timeout === 45 && cfg.thumbnail_layout === "row" &&
+    !("motion_switch" in cfg) && !("accent_color" in cfg) && !("sec_thumbs" in cfg) &&
     cfg.cameras[0].live_thumbnail === false && cfg.cameras[0].talk === true,
   JSON.stringify(cfg)
 );
