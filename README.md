@@ -1,13 +1,14 @@
-# Live Camera Card
+<p align="center"><img src="docs/logo.png" alt="" width="96"></p>
+
+<h1 align="center">Live Camera Card</h1>
 
 Card per le dashboard di Home Assistant: **una telecamera live alla volta**,
 grande e con gli angoli arrotondati, e sotto la griglia delle altre. Tocchi una
 miniatura e parte quella; la precedente si chiude prima, così il Wi-Fi (e la
 batteria delle telecamere a batteria) porta un solo video alla volta.
 
-<p>
-  <img src="docs/reolink.png" alt="Quattro telecamere Reolink: Portone in diretta, le altre in griglia 2×2" width="49%">
-  <img src="docs/tapo.png" alt="Tre telecamere Tapo in fila, con i pulsanti faro e privacy sul video" width="49%">
+<p align="center">
+  <img src="docs/esempio.png" alt="Esempio: Portone in diretta con LIVE e nome in basso a sinistra, sotto le altre tre telecamere" width="420">
 </p>
 
 - **Parte da sola** la prima telecamera (o quella che scegli) quando apri la
