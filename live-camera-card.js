@@ -45,7 +45,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -109,6 +109,9 @@ const STYLE = `
     overflow: visible;
   }
   .body { display: flex; flex-direction: column; gap: 10px; padding: 0; min-width: 0; }
+  /* Dashboard edit mode draws its frame on the card's edge: keep everything
+     inside it. Outside edit mode the card stays edge to edge. */
+  :host([editing]) .body { padding: 8px; }
 
   /* ---- live viewer: a rounded picture inside the card ---- */
   .viewer {
@@ -423,7 +426,29 @@ class LiveCameraCard extends HTMLElement {
     return { columns: 12, min_columns: 6 };
   }
 
+  /** Set by Home Assistant on cards shown in dashboard edit mode. */
+  set preview(v) {
+    this._preview = !!v;
+    this._checkEditing();
+  }
+
+  set editMode(v) {
+    this._editMode = !!v;
+    this._checkEditing();
+  }
+
+  /** Inside the dashboard editor's frame (sections view) or a preview. */
+  _checkEditing() {
+    let editing = !!(this._preview || this._editMode);
+    for (let n = this, i = 0; n && !editing && i < 60; i++) {
+      if (n.tagName === "HUI-CARD-EDIT-MODE" || n.tagName === "HUI-CARD-OPTIONS") editing = true;
+      n = n.parentNode || n.host;
+    }
+    if (this.hasAttribute("editing") !== editing) this.toggleAttribute("editing", editing);
+  }
+
   connectedCallback() {
+    this._checkEditing();
     document.addEventListener("visibilitychange", this._onVisibility);
     // A closed pop-up hides the card without removing it: stop when hidden,
     // start the first camera again when it is shown.
@@ -440,6 +465,7 @@ class LiveCameraCard extends HTMLElement {
     this._io.observe(this);
     // Keeps snapshot thumbnails fresh while the card is on screen.
     this._tick = setInterval(() => {
+      this._checkEditing();
       if (this._visible && this._built) this._update();
     }, 10000);
   }

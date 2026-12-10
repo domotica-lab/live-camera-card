@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- **Modifica dashboard:** in modalità modifica la card lascia un piccolo
+  margine, così video e miniature restano dentro la cornice dell'editor
+  invece di uscirne. Fuori dalla modalità modifica resta a tutta larghezza.
+
 ## 1.1.0
 
 ### Novità
