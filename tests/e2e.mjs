@@ -116,6 +116,38 @@ await page.mouse.up();
 await sleep(300);
 check("dragging sideways does not change camera", (await card((c) => c._active)) === before);
 
+// Touches on a zoomed video stay in the card (pop-ups close on a swipe down)
+{
+  const tctx = await browser.newContext({ viewport: { width: 480, height: 900 }, hasTouch: true });
+  const tp = await tctx.newPage();
+  tp.on("pageerror", (e) => errors.push(e.message));
+  await tp.goto(url);
+  await tp.evaluate(() => window.mount({ cameras: ["camera.portone", "camera.giardino"] }));
+  await sleep(1200);
+  await tp.evaluate(() => {
+    window.LEAKED = 0;
+    document.addEventListener("touchmove", () => window.LEAKED++);
+  });
+  const r = await tp.evaluate(() => {
+    const b = document.querySelector("live-camera-card").shadowRoot.querySelector(".viewer").getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  });
+  const cdp = await tctx.newCDPSession(tp);
+  const pts = (d, dy = 0) => [{ x: r.x - d, y: r.y + dy, id: 1 }, { x: r.x + d, y: r.y + dy, id: 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(20) });
+  for (let d = 25; d <= 70; d += 5) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pts(d) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const z = await tp.evaluate(() => document.querySelector("live-camera-card")._zoom.z);
+  check("pinch zooms in", z > 1.5, String(z));
+  // One finger dragging the zoomed picture down: like the swipe that closes a pop-up.
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: r.x, y: r.y - 40, id: 3 }] });
+  for (let dy = -30; dy <= 60; dy += 10)
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: r.x, y: r.y + dy, id: 3 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  check("zoom touches don't reach the page", (await tp.evaluate(() => window.LEAKED)) === 0, String(await tp.evaluate(() => window.LEAKED)));
+  await tctx.close();
+}
+
 // Unreachable camera
 await page.evaluate(() => (window.DEAD = ["giardino"]));
 await mount({ cameras: CAMS, autoplay: "camera.giardino", connect_timeout: 2 }, 3500);

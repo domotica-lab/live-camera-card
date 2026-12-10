@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+
+- **Il pop-up non si chiude più mentre zoomi:** spostando verso il basso
+  l'immagine ingrandita, o pizzicando, Bubble Card riceveva i movimenti delle
+  dita e li prendeva per lo scorrimento che chiude il pop-up. Ora, mentre zoomi
+  o sposti l'immagine, i tocchi restano dentro il video. Senza zoom, lo
+  scorrimento verso il basso chiude il pop-up come prima.
+
 ## 1.2.1
 
 - **Zoom e spostamento precisi:** WebRTC Camera ha un suo zoom digitale

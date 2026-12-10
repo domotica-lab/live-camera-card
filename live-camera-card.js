@@ -54,7 +54,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.2.1";
+const VERSION = "1.2.2";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -1695,9 +1695,14 @@ class LiveCameraCard extends HTMLElement {
       const b = local(t[1].clientX, t[1].clientY);
       return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
     };
+    // While zooming or moving a zoomed picture the fingers belong to the video:
+    // the page and pop-ups around the card (e.g. Bubble Card closes on a swipe
+    // down) must not see these touches.
+    const ours = () => !!pinch || this._zoom.z > 1;
     viewer.addEventListener(
       "touchstart",
       (e) => {
+        if ((e.touches.length >= 2 || this._zoom.z > 1) && !onControl(e)) e.stopPropagation();
         if (e.touches.length === 2 && !onControl(e)) {
           e.preventDefault();
           const g = two(e.touches);
@@ -1709,6 +1714,7 @@ class LiveCameraCard extends HTMLElement {
     viewer.addEventListener(
       "touchmove",
       (e) => {
+        if (ours()) e.stopPropagation();
         if (pinch && e.touches.length >= 2) {
           e.preventDefault();
           const g = two(e.touches);
@@ -1721,6 +1727,7 @@ class LiveCameraCard extends HTMLElement {
       { passive: false }
     );
     const touchEnd = (e) => {
+      if (ours()) e.stopPropagation();
       if (pinch && e.touches.length < 2) {
         pinch = null;
         this._ignoreTap = Date.now();
@@ -1739,11 +1746,14 @@ class LiveCameraCard extends HTMLElement {
     // One finger or the mouse: drag to move when zoomed in, double tap to zoom.
     let lastTap = 0;
     viewer.addEventListener("pointerdown", (e) => {
-      if (onControl(e) || !e.isPrimary) return;
+      if (onControl(e)) return;
+      if (this._zoom.z > 1) e.stopPropagation();
+      if (!e.isPrimary) return;
       const p = local(e.clientX, e.clientY);
       start = { ...p, t: Date.now(), zx: this._zoom.x, zy: this._zoom.y, id: e.pointerId };
     });
     viewer.addEventListener("pointermove", (e) => {
+      if (ours()) e.stopPropagation();
       if (!start || pinch || this._zoom.z <= 1) return;
       const p = local(e.clientX, e.clientY);
       this._setZoom(this._zoom.z, start.zx + p.x - start.x, start.zy + p.y - start.y, false);
