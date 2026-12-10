@@ -1,0 +1,106 @@
+# Live Camera Card
+
+Card per le dashboard di Home Assistant: **una telecamera live alla volta**,
+grande e con gli angoli arrotondati, e sotto la griglia delle altre. Tocchi una
+miniatura e parte quella; la precedente si chiude prima, così il Wi-Fi (e la
+batteria delle telecamere a batteria) porta un solo video alla volta.
+
+<p>
+  <img src="docs/reolink.png" alt="Quattro telecamere Reolink: Portone in diretta, le altre in griglia 2×2" width="49%">
+  <img src="docs/tapo.png" alt="Tre telecamere Tapo in fila, con i pulsanti faro e privacy sul video" width="49%">
+</p>
+
+- **Parte da sola** la prima telecamera (o quella che scegli) quando apri la
+  card; chiudendo il popup o cambiando pagina il video si ferma.
+- **Pulsanti sul video** per le entità della telecamera: faro, privacy,
+  sirena, calibra… Acceso = pulsante bianco.
+- **Frecce PTZ** sulle telecamere che si muovono, trovate da sole sul
+  dispositivo.
+- **LIVE e nome dove vuoi**, per non coprire la data stampata dalla
+  telecamera: anche diversi per ogni telecamera.
+- **Batteria e collegamento** sotto ogni miniatura, trovati da soli sul
+  dispositivo.
+- **Editor visuale** completo, con una sezione per ogni telecamera.
+- Funziona con qualsiasi telecamera di Home Assistant (Reolink, Tapo,
+  [Neolink Local](https://github.com/domotica-lab/neolink-local), …).
+
+## Installazione
+
+Con [HACS](https://hacs.xyz):
+
+1. HACS → menu ⋮ → **Repository personalizzati**.
+2. Repository `https://github.com/domotica-lab/live-camera-card`, tipo
+   **Dashboard**.
+3. Cerca **Live Camera Card**, scarica, poi ricarica la pagina del browser.
+
+Per il video consiglio [WebRTC Camera](https://github.com/AlexxIT/WebRTC)
+(HACS): si apre in pochi istanti e prova WebRTC e poi MSE da solo. Senza, la
+card usa il player di Home Assistant.
+
+## Uso
+
+```yaml
+type: custom:live-camera-card
+```
+
+Basta questo: mostra tutte le telecamere. Oppure dalla dashboard:
+**Modifica → Aggiungi scheda → Live Camera Card**.
+
+Esempio completo:
+
+```yaml
+type: custom:live-camera-card
+cameras:
+  - camera.portone
+  - entity: camera.tapo_c410_hd_stream_direct
+    name: Ingresso
+    live_position: bottom-left
+    controls:
+      - light.tapo_c410_floodlight_timed
+      - entity: switch.tapo_c410_privacy
+        icon: mdi:eye-off
+  - entity: camera.tapo_c206_hd_stream_direct
+    name: Soggiorno
+    controls:
+      - button.tapo_c206_calibrate
+live_position: top-left
+name_position: bottom-left
+```
+
+### Opzioni
+
+| Opzione | Predefinito | Cosa fa |
+|---|---|---|
+| `cameras` | tutte | Telecamere e ordine. Ogni voce è un `camera.*` o un oggetto (sotto). |
+| `autoplay` | la prima | Telecamera che parte all'apertura; `false` = nessuna. |
+| `live_position` | `bottom-left` | Dove sta l'etichetta LIVE. |
+| `name_position` | `bottom-left` | Dove sta il nome. |
+| `columns` | automatico | Miniature per riga, da 1 a 4. Automatico: fino a 3 in fila, poi 2 per riga. |
+| `muted` | `true` | Audio spento all'avvio. |
+| `player` | `auto` | `auto` (WebRTC Camera se installata), `webrtc`, `native`. |
+| `mode` | `webrtc,mse` | Protocolli di WebRTC Camera, provati in ordine. |
+
+Posizioni: `top-left`, `top-center`, `top-right`, `bottom-left`,
+`bottom-center`, `bottom-right`, `hidden`. Se LIVE e nome sono nello stesso
+angolo, LIVE va sopra.
+
+### Per ogni telecamera
+
+| Opzione | Cosa fa |
+|---|---|
+| `entity` | La telecamera (obbligatoria). |
+| `name` | Nome mostrato. |
+| `live_position`, `name_position` | Come sopra, solo per questa telecamera. |
+| `controls` | Entità come pulsanti sul video: `light`, `switch`, `siren`, `input_boolean` (accendi/spegni), `button` (premi), `script`, `scene`, `lock`. Ogni voce può avere `icon` e `name`. |
+| `ptz` | Pulsanti `button.*` per `left`, `right`, `up`, `down`. Se manca, li cerca sul dispositivo (`…_move_left`, `…_ptz_up`, …); `false` li nasconde. |
+| `battery`, `connected`, `charging` | Sensori da usare se non vanno bene quelli trovati sul dispositivo. |
+
+## Da Neolink Local
+
+La card era inclusa in Neolink Local come `custom:neolink-camera-card`. Il
+vecchio nome continua a funzionare, ma per le nuove card usa
+`custom:live-camera-card`.
+
+## Licenza
+
+MIT

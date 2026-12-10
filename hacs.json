@@ -1,0 +1,6 @@
+{
+  "name": "Live Camera Card",
+  "filename": "live-camera-card.js",
+  "render_readme": true,
+  "homeassistant": "2024.8.0"
+}

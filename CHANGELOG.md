@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.0.0
+
+Prima versione come card a sé, separata da Neolink Local.
+
+- Funziona con qualsiasi telecamera di Home Assistant, non solo Neolink.
+- Una sola telecamera alla volta: parte da sola la prima, cambiando
+  telecamera la precedente si chiude, chiudendo il popup si ferma tutto.
+- Pulsanti sul video per le entità della telecamera (luce, privacy,
+  sirena, calibra…) con l'opzione `controls`.
+- Frecce PTZ sulle telecamere che si muovono, trovate da sole sul
+  dispositivo (`…_move_left/right/up/down`).
+- Posizione di LIVE e del nome a scelta (`live_position`,
+  `name_position`), anche per singola telecamera.
+- Miniature in griglia, colonne automatiche (fino a 3 in fila, poi 2 per
+  riga); batteria in percentuale e pallino di collegamento.
+- Editor visuale con una sezione per ogni telecamera.
+- Chi usava `custom:neolink-camera-card` può tenerlo: il vecchio nome
+  continua a funzionare.

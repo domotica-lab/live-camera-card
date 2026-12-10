@@ -1,0 +1,64 @@
+name: Release
+# Creates the tag and GitHub release when the card's VERSION changes on main.
+# The release notes are that version's section of CHANGELOG.md; the card file
+# is attached, which is what HACS downloads.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - live-camera-card.js
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          v=$(sed -nE 's/^const VERSION = "([^"]+)";.*/\1/p' live-camera-card.js)
+          if [ -z "$v" ]; then echo "::error::No VERSION in live-camera-card.js"; exit 1; fi
+          echo "Card version: $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Skip if already released
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "Release ${{ steps.version.outputs.version }} already exists, nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Release notes from the changelog
+        if: steps.exists.outputs.skip != 'true'
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          awk -v v="$v" '
+            $0 == "## " v { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "Live Camera Card $v." > notes.md
+          fi
+          cat notes.md
+
+      - name: Create tag and release
+        if: steps.exists.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.version.outputs.version }}"
+          gh release create "$v" live-camera-card.js --title "$v" --notes-file notes.md --target "$GITHUB_SHA" --latest
