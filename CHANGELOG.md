@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.2
+
+- **Tolta la gestione della privacy** (1.4.3, 1.4.4 e 1.6.1): la card non
+  cerca più l'interruttore privacy, non mostra più "Privacy attiva" né l'occhio
+  barrato, e apre lo stream di ogni telecamera come tutte le altre.
+- Al suo posto una regola generale: se una telecamera manda un'immagine ferma
+  e si blocca di nuovo subito dopo essere stata riaperta per due volte, la
+  card smette di riaprirla e la mostra com'è, senza riconnessioni continue.
+
 ## 1.6.1
 
 - **Privacy accesa: nessuno stream, nessun "Collegamento…".** Con la privacy

@@ -220,17 +220,15 @@ await sleep(14500);
 check("stuck live thumbnail falls back to the snapshot", await card((c) => !c._minis["camera.tapo_hd_stream"] && !!c._minis["camera.giardino"]));
 await page.evaluate(() => (window.DEAD = []));
 
-// Privacy mode: no stream is opened; it starts by itself when privacy goes off
-await page.evaluate(() => window.setState("switch.tapo_privacy", "on"));
+// A camera that sends a still picture: reopened twice at most, then shown as it is
+await page.evaluate(() => (window.STILL = ["tapo_hd_stream"]));
 await page.evaluate(() => (window.OPENED = []));
-await mount({ cameras: CAMS, autoplay: "camera.tapo_hd_stream", thumbnail_refresh: "live" }, 2500);
-check("privacy: no stream opened", !(await page.evaluate(() => window.OPENED)).some((e) => e.startsWith("camera.tapo")),
-  JSON.stringify(await page.evaluate(() => window.OPENED)));
-check("privacy: says so", await card((c) => c._active === "camera.tapo_hd_stream" &&
-  c.shadowRoot.querySelector(".tag").textContent === "Privacy on"));
-await page.evaluate(() => window.setState("switch.tapo_privacy", "off"));
-await sleep(1500);
-check("privacy off: the video starts", await card((c) => c._active === "camera.tapo_hd_stream" && c._playing));
+await mount({ cameras: CAMS, autoplay: "camera.tapo_hd_stream" }, 1000);
+await sleep(38000);
+const opens = (await page.evaluate(() => window.OPENED)).filter((e) => e === "camera.tapo_hd_stream").length;
+check("still picture: no endless reconnecting", opens <= 3 && (await card((c) => c.shadowRoot.querySelector(".tag").textContent)) === "Live",
+  `${opens} opens, tag=${await card((c) => c.shadowRoot.querySelector(".tag").textContent)}`);
+await page.evaluate(() => (window.STILL = []));
 
 // A live thumbnail that froze after playing is opened again, its last frame kept
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2500);
