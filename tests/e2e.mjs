@@ -37,6 +37,7 @@ await page.goto(url);
 // Autoplay, tiles, layout
 await mount({ cameras: CAMS });
 check("plays the first camera", (await card((c) => c._active)) === "camera.portone");
+check("big video shown once running", await card((c) => getComputedStyle(c.shadowRoot.querySelector(".player")).opacity === "1"));
 check("shows LIVE", (await card((c) => c.shadowRoot.querySelector(".tag").textContent)) === "Live");
 check("one tile per camera", (await card((c) => c.shadowRoot.querySelectorAll(".tile").length)) === 3);
 const box = await card((c) => {
@@ -207,10 +208,13 @@ check("live thumbnail uses the SD stream", (await page.evaluate(() => window.OPE
 // A live thumbnail that never starts goes back to the snapshot, without Safari's "?"
 await page.evaluate(() => (window.DEAD = ["tapo_sd_stream"]));
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2500);
-check("placeholder swapped for a plain one", await card((c) => {
+check("a live thumbnail that hasn't started stays invisible", await card((c) => {
   const el = c._minis["camera.tapo_hd_stream"];
-  const v = el && el.querySelector("video");
-  return !!v && v.getAttribute("poster").startsWith("data:image/gif");
+  return !!el && getComputedStyle(el).opacity === "0";
+}));
+check("a running live thumbnail is shown", await card((c) => {
+  const el = c._minis["camera.giardino"];
+  return !!el && getComputedStyle(el).opacity === "1";
 }));
 await sleep(14500);
 check("stuck live thumbnail falls back to the snapshot", await card((c) => !c._minis["camera.tapo_hd_stream"] && !!c._minis["camera.giardino"]));

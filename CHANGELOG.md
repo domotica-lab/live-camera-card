@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.6
+
+- **Il "?" blu non compare più, in nessun caso:** è l'immagine provvisoria del
+  video che il telefono non riesce a disegnare, e compariva su ogni video non
+  ancora partito. Invece di cambiare quell'immagine (1.4.2, non bastava), ora
+  la card mostra un video, grande o miniatura, solo quando gira davvero: fino
+  ad allora resta visibile la foto o l'ultimo fotogramma.
+
 ## 1.4.5
 
 - **Torna il pallino di stato su tutte le miniature**, com'era prima della

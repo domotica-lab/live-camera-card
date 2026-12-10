@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.5";
+const VERSION = "1.4.6";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -201,6 +201,8 @@ const STYLE = `
   }
   .viewer.zoomed { touch-action: none; }
   .player, .still { transform-origin: 0 0; }
+  /* Same for the big video: the last picture stays until the stream runs. */
+  .viewer:not(.started) .player { opacity: 0; }
   .viewer.zoom-anim .player, .viewer.zoom-anim .still { transition: transform 0.2s ease; }
   .player, .player > * {
     position: absolute; inset: 0; width: 100%; height: 100%;
@@ -384,6 +386,10 @@ const STYLE = `
   .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* Live thumbnail: a muted video over the snapshot, which stays as poster. */
   .thumb .mini { position: absolute; inset: 0; pointer-events: none; }
+  /* A live thumbnail shows only once its video runs: before that (or if it
+     never starts) the picture below stays, never a placeholder the phone
+     can't draw (Android draws it as a blue "?"). */
+  .thumb .mini > :not(.ok) { opacity: 0; }
   .thumb .mini > * {
     position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;
     max-width: 100%; object-fit: cover; display: block;
@@ -1094,6 +1100,7 @@ class LiveCameraCard extends HTMLElement {
           el._lccProgress = now;
           el._lccOk = true;
         }
+        el.classList.toggle("ok", playing);
         // The last frame stays under the video: what the tile shows if the
         // live thumbnail stops, instead of an empty tile.
         if (playing && this._grabFrame(v, id, 10000)) this._update();
@@ -1191,7 +1198,9 @@ class LiveCameraCard extends HTMLElement {
       : this._playing && !this._stalled
       ? "playing"
       : "loading";
-    viewer.className = `viewer ${state}`;
+    viewer.classList.remove("playing", "loading", "stopped");
+    viewer.classList.add(state);
+    viewer.classList.toggle("started", !!(active && this._everPlayed && this._playing));
     root.querySelector(".pname").textContent = cam.name;
     const pbat = this._single ? this._batteryHtml(cam) : "";
     const pb = root.querySelector(".pbat");
