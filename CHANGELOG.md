@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- Pronta per l'elenco ufficiale di HACS: il controllo di HACS passa senza
+  eccezioni (descrizione e topic impostati). Nessuna modifica alla card.
+
 ## 1.1.1
 
 - **Modifica dashboard:** in modalità modifica la card lascia un piccolo
