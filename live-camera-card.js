@@ -31,12 +31,14 @@
  *   name_position: bottom-left # bottom-center | bottom-right | hidden
  *   columns: auto              # thumbnails per row: auto (all on one row up to 3,
  *                              # 2 per row from 4) or 1-4
+ *   thumbnail_refresh: 30      # seconds between snapshots of cameras that are not
+ *                              # playing (0 = only at open); the playing one is live
  *   muted: true                # start muted (default)
  *   player: auto               # auto (WebRTC Camera if installed) | webrtc | native
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.0.2";
+const VERSION = "1.0.3";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -134,6 +136,7 @@ const STYLE = `
   /* ---- overlays on the video (glass pills, like Camera Gallery Card) ---- */
   .glass, .btn.glass {
     background: rgba(0, 0, 0, 0.42); color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
     -webkit-backdrop-filter: blur(10px) saturate(140%);
     backdrop-filter: blur(10px) saturate(140%);
   }
@@ -220,10 +223,11 @@ const STYLE = `
     display: grid; grid-template-columns: repeat(var(--lcc-columns, 2), minmax(0, 1fr));
     gap: 10px;
   }
+  /* Same shape as the live view: the corner scales down with the tile. */
   .tile {
     all: unset; pointer-events: auto; cursor: pointer; min-width: 0; box-sizing: border-box;
     position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden;
-    border-radius: var(--lcc-radius);
+    border-radius: max(6px, calc(var(--lcc-radius) * 1.3 / var(--lcc-columns, 2)));
     background: #000;
     -webkit-mask-image: -webkit-radial-gradient(white, black);
     transition: transform 0.15s ease;
@@ -233,12 +237,12 @@ const STYLE = `
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     box-shadow: inset 0 0 0 0 transparent; transition: box-shadow 0.2s ease;
   }
-  .tile.active::after { box-shadow: inset 0 0 0 2.5px var(--primary-color, #03a9f4); }
-  .tile:focus-visible::after { box-shadow: inset 0 0 0 2.5px #fff; }
+  .tile.active::after { box-shadow: inset 0 0 0 2px var(--primary-color, #03a9f4); }
+  .tile:focus-visible::after { box-shadow: inset 0 0 0 2px #fff; }
   .thumb { position: absolute; inset: 0; background: var(--secondary-background-color); }
   .thumb img {
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    filter: brightness(0.78); transition: filter 0.2s ease;
+    filter: brightness(0.8); transition: filter 0.2s ease;
   }
   .tile:hover .thumb img, .tile.active .thumb img { filter: none; }
   .tile.unavailable .thumb img { filter: grayscale(1) brightness(0.6); }
@@ -247,19 +251,27 @@ const STYLE = `
     color: var(--disabled-text-color, #8a8a8a);
   }
   .thumb .placeholder ha-icon { --mdc-icon-size: 22px; }
+  /* Name and battery: small glass pills, like the name on the live view. */
   .caption {
-    position: absolute; left: 0; right: 0; bottom: 0;
-    display: flex; align-items: center; gap: 7px;
-    padding: 22px 12px 9px;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0.35) 55%, transparent);
-    color: #fff; font-size: 13px; font-weight: 500; line-height: 1.2;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+    position: absolute; left: 6px; right: 6px; bottom: 6px;
+    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    pointer-events: none;
   }
-  .caption .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .caption .tbat { flex: none; font-size: 12px; color: rgba(255, 255, 255, 0.88); }
+  .cpill {
+    display: inline-flex; align-items: center; gap: 5px; min-width: 0;
+    height: 22px; padding: 0 8px; box-sizing: border-box; border-radius: 11px;
+    background: rgba(0, 0, 0, 0.5); color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
+  }
+  .cpill:empty { display: none; }
+  .cname .name { overflow: hidden; text-overflow: ellipsis; }
+  .tbat { flex: none; font-size: 11px; }
   :host([dense]) .strip { gap: 8px; }
-  :host([dense]) .caption { gap: 5px; padding: 18px 9px 7px; font-size: 12px; }
-  :host([dense]) .caption .tbat { font-size: 11px; }
+  :host([dense]) .caption { left: 5px; right: 5px; bottom: 5px; }
+  :host([dense]) .cpill { height: 20px; padding: 0 7px; font-size: 11px; gap: 4px; }
+  :host([dense]) .tbat { font-size: 10.5px; }
   .message { padding: 4px; color: var(--secondary-text-color); }
 `;
 
@@ -274,6 +286,7 @@ class LiveCameraCard extends HTMLElement {
     this._muted = true;
     this._built = false;
     this._visible = false;
+    this._frames = {}; // entity -> { url, t }: last frame of the live video
     this._onVisibility = () => {
       if (document.visibilityState === "hidden") this._stop();
       else this._autostart();
@@ -321,11 +334,16 @@ class LiveCameraCard extends HTMLElement {
       else this._stop();
     });
     this._io.observe(this);
+    // Keeps snapshot thumbnails fresh while the card is on screen.
+    this._tick = setInterval(() => {
+      if (this._visible && this._built) this._update();
+    }, 10000);
   }
 
   disconnectedCallback() {
     document.removeEventListener("visibilitychange", this._onVisibility);
     if (this._io) this._io.disconnect();
+    clearInterval(this._tick);
     this._visible = false;
     this._stop();
   }
@@ -460,6 +478,12 @@ class LiveCameraCard extends HTMLElement {
   }
 
   _runControl(entity) {
+    // Snapshots of the other cameras catch up a few seconds after the change.
+    clearTimeout(this._bumpTimer);
+    this._bumpTimer = setTimeout(() => {
+      this._bumped = Date.now();
+      if (this._built) this._update();
+    }, 4000);
     const domain = entity.split(".")[0];
     const st = this._state(entity);
     const call = (d, svc) => this._hass.callService(d, svc, { entity_id: entity });
@@ -473,9 +497,21 @@ class LiveCameraCard extends HTMLElement {
     const s = this._state(cam.entity);
     const pic = s && s.attributes.entity_picture;
     if (!pic) return null;
-    if (/^(data|blob):/.test(pic)) return pic;
     const li = this._state(cam.lastImage);
-    const bust = li ? encodeURIComponent(li.state) : "";
+    // A frame grabbed from the live video is the newest picture we have,
+    // unless the camera saved a newer image since (Neolink Local's last image).
+    const frame = this._frames[cam.entity];
+    if (frame && !(li && Date.parse(li.state) > frame.t)) return frame.url;
+    if (/^(data|blob):/.test(pic)) return pic;
+    let bust = "";
+    if (li) bust = encodeURIComponent(li.state);
+    else {
+      // Plain cameras: a fresh snapshot every `thumbnail_refresh` seconds.
+      const every = Number(this._config.thumbnail_refresh ?? 30);
+      if (every > 0) bust = String(Math.floor(Date.now() / (every * 1000)));
+      // A button that changes the picture (privacy, light) was just pressed.
+      if (this._bumped) bust += `-${this._bumped}`;
+    }
     return `${pic}${pic.includes("?") ? "&" : "?"}v=${bust}`;
   }
 
@@ -548,7 +584,10 @@ class LiveCameraCard extends HTMLElement {
           <div class="placeholder" title="${this._t("noImage")}"><ha-icon icon="mdi:cctv"></ha-icon></div>
           <img alt="" hidden>
         </div>
-        <div class="caption"><span class="dot"></span><span class="name"></span><span class="tbat"></span></div>`;
+        <div class="caption">
+          <span class="cpill cname"><span class="dot"></span><span class="name"></span></span>
+          <span class="cpill tbat"></span>
+        </div>`;
       const img = tile.querySelector("img");
       img.addEventListener("load", () => {
         img.hidden = false;
@@ -846,9 +885,30 @@ class LiveCameraCard extends HTMLElement {
         this._playing = playing;
         this._update();
       }
+      if (playing && this._grabFrame(v)) this._update();
       setTimeout(check, playing ? 1500 : 300);
     };
     check();
+  }
+
+  /** Keep the playing camera's thumbnail live: a small frame of the video. */
+  _grabFrame(v) {
+    const entity = this._active;
+    if (!entity || !v.videoWidth) return false;
+    const last = this._frames[entity];
+    if (last && Date.now() - last.t < 2500) return false;
+    try {
+      const w = 480;
+      const h = Math.round((w * v.videoHeight) / v.videoWidth);
+      const c = this._canvas || (this._canvas = document.createElement("canvas"));
+      c.width = w;
+      c.height = h;
+      c.getContext("2d").drawImage(v, 0, 0, w, h);
+      this._frames[entity] = { url: c.toDataURL("image/jpeg", 0.75), t: Date.now() };
+      return true;
+    } catch (e) {
+      return false; // e.g. a cross-origin stream: keep the snapshot
+    }
   }
 
   _toggleMute() {

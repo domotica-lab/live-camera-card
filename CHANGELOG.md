@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.3
+
+- **Miniature aggiornate:** quella della telecamera in onda segue il video
+  (un fotogramma ogni ~2 s, senza svegliare nulla); le altre prendono
+  un'istantanea nuova ogni 30 secondi (`thumbnail_refresh`, 0 = solo
+  all'apertura) e pochi secondi dopo che premi un pulsante sul video, così
+  privacy e luci si vedono anche sotto. Con Neolink Local resta l'ultima
+  immagine salvata dall'add-on, che non sveglia le camere.
+- **Miniature con la stessa forma della vista live:** gli angoli si
+  rimpiccioliscono in proporzione, invece di essere tondi come quelli grandi.
+- Nome e batteria sulle miniature in piccole etichette scure, come il nome sul
+  video; etichette e pulsanti hanno un bordo sottile e si vedono anche sul nero
+  (ad esempio con la privacy attiva).
+
 ## 1.0.2
 
 - README più semplice: senza logo, con un'unica immagine di esempio aggiornata
