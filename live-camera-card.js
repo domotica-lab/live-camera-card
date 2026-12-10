@@ -20,7 +20,6 @@
  *       live_position: top-right               # per camera, see below
  *       name_position: bottom-left
  *       charging: binary_sensor.giardino_in_carica  # bolt next to the battery
- *       motion: binary_sensor.giardino_movimento    # tile glows on motion
  *       thumbnail_entity: camera.giardino_sd   # lighter stream for the thumbnail
  *       live_thumbnail: false                  # override thumbnail_refresh: live
  *       talk: true                             # push-to-talk button (WebRTC)
@@ -47,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.6.8";
+const VERSION = "1.7.0";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -78,7 +77,6 @@ const STRINGS = {
     talk: "Parla",
     snapshot: "Foto",
     charging: "In carica",
-    motion: "Movimento",
     battery: "Batteria",
   },
   en: {
@@ -99,7 +97,6 @@ const STRINGS = {
     talk: "Talk",
     snapshot: "Snapshot",
     charging: "Charging",
-    motion: "Motion",
     battery: "Battery",
   },
   de: {
@@ -120,7 +117,6 @@ const STRINGS = {
     "talk": "Sprechen",
     "snapshot": "Foto",
     "charging": "Lädt",
-    "motion": "Bewegung",
     "battery": "Akku",
   },
   fr: {
@@ -141,7 +137,6 @@ const STRINGS = {
     "talk": "Parler",
     "snapshot": "Photo",
     "charging": "En charge",
-    "motion": "Mouvement",
     "battery": "Batterie",
   },
   es: {
@@ -162,7 +157,6 @@ const STRINGS = {
     "talk": "Hablar",
     "snapshot": "Foto",
     "charging": "Cargando",
-    "motion": "Movimiento",
     "battery": "Batería",
   },
 };
@@ -171,8 +165,7 @@ const STYLE = `
   :host {
     display: block; --lcc-radius: var(--ha-card-border-radius, 12px);
     --lcc-accent: var(--primary-color, #03a9f4);
-    --lcc-motion: #ff9f0a;
-    --lcc-live: rgba(219, 68, 55, 0.9);
+      --lcc-live: rgba(219, 68, 55, 0.9);
   }
   [hidden] { display: none !important; }
   /* No frame of its own: video and thumbnails use the full width, like
@@ -325,16 +318,26 @@ const STYLE = `
   .pbtn.left { left: 2px; top: 37px; }
   .pbtn.right { right: 2px; top: 37px; }
   .viewer:fullscreen { border-radius: 0; background: #000; }
-  /* Full screen: the video on top, every camera in a row below it. */
-  .body:fullscreen { background: #000; padding: 0 !important; gap: 0; height: 100%; }
-  .body:fullscreen .viewer {
+  /* Full screen: the video on top, every camera in a row below it. Where a
+     page can't go full screen (iPhone), the card covers the screen instead. */
+  .body:fullscreen, .body.fs { background: #000; padding: 0 !important; gap: 0; height: 100%; }
+  .body.fs {
+    position: fixed; inset: 0; z-index: 9999; height: auto;
+    display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) !important;
+  }
+  .body:fullscreen .viewer, .body.fs .viewer {
     flex: 1 1 auto; min-height: 0; aspect-ratio: auto; border-radius: 0; background: #000;
   }
-  .body:fullscreen .still, .body:fullscreen .player video { object-fit: contain; }
-  .body:fullscreen .strip {
+  .body:fullscreen .still, .body:fullscreen .player video,
+  .body.fs .still, .body.fs .player video { object-fit: contain; }
+  .body:fullscreen .strip, .body.fs .strip {
     display: flex; flex: none; gap: 8px; padding: 8px; overflow-x: auto; scrollbar-width: none;
   }
-  .body:fullscreen .strip .tile { flex: 0 0 clamp(150px, 24vw, 220px); border-radius: 8px; }
+  /* Centred, and still scrollable from the first one when they don't fit. */
+  .body:fullscreen .strip .tile:first-child, .body.fs .strip .tile:first-child { margin-left: auto; }
+  .body:fullscreen .strip .tile:last-child, .body.fs .strip .tile:last-child { margin-right: auto; }
+  .body:fullscreen .strip .tile, .body.fs .strip .tile { flex: 0 0 clamp(150px, 24vw, 220px); border-radius: 8px; }
   .viewer:fullscreen .still, .viewer:fullscreen .player video { object-fit: contain; }
 
   /* ---- camera grid: picture tiles, name and battery on the picture ---- */
@@ -366,7 +369,7 @@ const STYLE = `
   .strip.row {
     display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
   }
-  .strip.row::-webkit-scrollbar, .body:fullscreen .strip::-webkit-scrollbar { display: none; }
+  .strip.row::-webkit-scrollbar, .body:fullscreen .strip::-webkit-scrollbar, .body.fs .strip::-webkit-scrollbar { display: none; }
   .strip.row .tile { flex: 0 0 calc((100% - 20px) / 3); scroll-snap-align: start; }
   /* Same shape as the live view: the corner scales down with the tile. */
   .tile {
@@ -432,20 +435,13 @@ const STYLE = `
   .cname .name { overflow: hidden; text-overflow: ellipsis; }
   .tbat { flex: none; font-size: 11px; gap: 2px; }
   .tbat ha-icon { --mdc-icon-size: 12px; color: #ffd54f; margin-left: -2px; }
-  /* Motion: an amber glow around the tile. */
-  .tile.motion .thumb::after {
-    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
-    border-radius: inherit; box-shadow: inset 0 0 0 2.5px var(--lcc-motion);
-    animation: blink 1.4s ease-in-out infinite;
-  }
-  .tile.motion:not(.active) .dot { border: none; background: var(--lcc-motion); }
   :host([dense]) .strip { gap: 8px; }
   :host([dense]) .caption { left: 5px; right: 5px; bottom: 5px; }
   :host([dense]) .cpill { height: 20px; padding: 0 7px; font-size: 11px; gap: 4px; }
   :host([dense]) .tbat { font-size: 10.5px; }
   .message { padding: 4px; color: var(--secondary-text-color); }
   @media (prefers-reduced-motion: reduce) {
-    .tag.live::before, .tile.active .dot, .tile.motion .thumb::after { animation: none; }
+    .tag.live::before, .tile.active .dot { animation: none; }
     .viewer.zoom-anim .player, .viewer.zoom-anim .still { transition: none; }
   }
 `;
@@ -693,7 +689,6 @@ class LiveCameraCard extends HTMLElement {
           battery: c.battery || found.battery,
           connected: c.connected || found.connected,
           charging: c.charging || found.charging,
-          motion: c.motion === false ? null : c.motion || found.motion,
           thumbEntity: c.thumbnail_entity || found.sub,
           // Live thumbnails play the camera's own stream, so tapping one just
           // moves that video up; a lighter stream only when set by hand.
@@ -739,9 +734,6 @@ class LiveCameraCard extends HTMLElement {
       else if (id.startsWith("binary_sensor.") && e.translation_key === "connected") out.connected = id;
       else if (id.startsWith("binary_sensor.") && !out.connected && dc === "connectivity") out.connected = id;
       else if (id.startsWith("sensor.") && e.translation_key === "last_image") out.lastImage = id;
-      else if (id.startsWith("binary_sensor.") && dc === "motion") out.motion = id;
-      else if (id.startsWith("binary_sensor.") && !out.motion && /(_|^)(motion|person|movimento)(_|$)/.test(id.split(".")[1]))
-        out.motion = id;
       else if (id.startsWith("camera.") && id !== entityId && /(_|^)(sd|sub|substream|fluent|low|minor)(_|$)/.test(id.split(".")[1]))
         out.sub = id; // the lighter stream of the same camera (e.g. Tapo "SD Stream")
       else if (id.startsWith("button.")) {
@@ -1033,7 +1025,7 @@ class LiveCameraCard extends HTMLElement {
     // Entities whose changes matter (see _relevantChanged).
     const watch = new Set();
     for (const cam of cams) {
-      for (const id of [cam.entity, cam.battery, cam.connected, cam.charging, cam.motion, cam.lastImage, cam.thumbEntity])
+      for (const id of [cam.entity, cam.battery, cam.connected, cam.charging, cam.lastImage, cam.thumbEntity])
         if (id) watch.add(id);
       for (const c of cam.controls) watch.add(c.entity);
       for (const id of Object.values(cam.ptz || {})) if (id) watch.add(id);
@@ -1047,9 +1039,6 @@ class LiveCameraCard extends HTMLElement {
       tile.classList.toggle("active", active);
       tile.setAttribute("aria-pressed", String(active));
       tile.setAttribute("aria-label", cam.name);
-      const mot = this._state(cam.motion);
-      const moving = !!mot && mot.state === "on";
-      tile.classList.toggle("motion", moving);
       tile.classList.toggle("unavailable", status === "na");
       tile.querySelector(".name").textContent = cam.name;
       const dot = tile.querySelector(".dot");
@@ -1324,7 +1313,7 @@ class LiveCameraCard extends HTMLElement {
     talk.classList.toggle("on", !!this._talking);
     talk.setAttribute("aria-pressed", String(!!this._talking));
     root.querySelector(".snap").hidden = this._config.snapshot === false;
-    const fs = !!document.fullscreenElement;
+    const fs = !!document.fullscreenElement || this._coverFs;
     root.querySelector(".full ha-icon").setAttribute("icon", fs ? "mdi:fullscreen-exit" : "mdi:fullscreen");
     const ptz = active && this._hasPtz(active);
     root.querySelector(".ptz").hidden = !ptz;
@@ -1573,7 +1562,7 @@ class LiveCameraCard extends HTMLElement {
         if (v.controls) v.controls = false;
         if (v.muted !== this._muted) v.muted = this._muted;
         // Full screen shows the whole picture (the player's own style crops it).
-        const fit = document.fullscreenElement ? "contain" : "";
+        const fit = document.fullscreenElement || this._coverFs ? "contain" : "";
         if (v.style.objectFit !== fit) v.style.objectFit = fit;
         playing = v.readyState >= 2 && !v.paused;
         if (v.currentTime !== this._lastTime) {
@@ -1909,22 +1898,32 @@ class LiveCameraCard extends HTMLElement {
     this._setZoom(1, 0, 0, animate);
   }
 
-  /** Full screen: the video and the row of cameras (on iPhone: the video alone). */
+  /**
+   * Full screen: the video and the row of cameras. Where the page can't go
+   * full screen (iPhone: only a bare video can, in the phone's own player),
+   * the card covers the screen instead, with the same layout.
+   */
   _fullscreen() {
     const body = this.shadowRoot.querySelector(".body");
     this._resetZoom();
+    if (this._coverFs) return this._setCoverFs(false);
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
-    } else if (body.requestFullscreen) {
-      body.requestFullscreen().catch(() => this._videoFullscreen());
+    } else if (body.requestFullscreen && document.fullscreenEnabled !== false) {
+      body.requestFullscreen().catch(() => this._setCoverFs(true));
     } else {
-      this._videoFullscreen();
+      this._setCoverFs(true);
     }
   }
 
-  _videoFullscreen() {
+  _setCoverFs(on) {
+    this._coverFs = on;
+    const body = this.shadowRoot && this.shadowRoot.querySelector(".body");
+    if (body) body.classList.toggle("fs", on);
     const v = this._video(this._player);
-    if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    if (v) v.style.objectFit = on ? "contain" : "";
+    this._resetZoom();
+    if (this._built) this._update();
   }
 
   _dispose(el) {
@@ -1998,8 +1997,12 @@ class LiveCameraCard extends HTMLElement {
   /** quiet: a new camera opens right away, so don't redraw in between. */
   _stop(quiet = false) {
     this._token = (this._token || 0) + 1;
-    if (document.fullscreenElement && this.shadowRoot.contains(document.fullscreenElement)) {
-      document.exitFullscreen().catch(() => {});
+    // Switching camera (quiet) stays full screen; stopping leaves it.
+    if (!quiet) {
+      if (this._coverFs) this._setCoverFs(false);
+      if (document.fullscreenElement && this.shadowRoot.contains(document.fullscreenElement)) {
+        document.exitFullscreen().catch(() => {});
+      }
     }
     this._dispose(this._player);
     this._player = null;
@@ -2077,7 +2080,6 @@ const EDITOR_LABELS = {
     help_player: "Automatico: WebRTC Camera se installata",
     snapshot: "Pulsante foto",
     help_snapshot: "Salva una foto del video sul dispositivo",
-    motion: "Movimento",
     thumbnail_entity: "Stream miniatura",
     live_thumbnail: "Miniatura",
     lt_default: "Predefinita",
@@ -2151,7 +2153,6 @@ const EDITOR_LABELS = {
     help_player: "Automatic: WebRTC Camera if installed",
     snapshot: "Snapshot button",
     help_snapshot: "Save a photo of the video to the device",
-    motion: "Motion",
     thumbnail_entity: "Thumbnail stream",
     live_thumbnail: "Thumbnail",
     lt_default: "Default",
@@ -2221,7 +2222,6 @@ const EDITOR_LABELS = {
     "help_player": "Automatisch: WebRTC Camera, falls installiert",
     "snapshot": "Foto-Taste",
     "help_snapshot": "Speichert ein Foto des Videos auf dem Gerät",
-    "motion": "Bewegung",
     "thumbnail_entity": "Vorschau-Stream",
     "live_thumbnail": "Vorschaubild",
     "lt_default": "Standard",
@@ -2291,7 +2291,6 @@ const EDITOR_LABELS = {
     "help_player": "Automatique : WebRTC Camera si installée",
     "snapshot": "Bouton photo",
     "help_snapshot": "Enregistre une photo de la vidéo sur l'appareil",
-    "motion": "Mouvement",
     "thumbnail_entity": "Flux de la vignette",
     "live_thumbnail": "Vignette",
     "lt_default": "Par défaut",
@@ -2361,7 +2360,6 @@ const EDITOR_LABELS = {
     "help_player": "Automático: WebRTC Camera si está instalada",
     "snapshot": "Botón de foto",
     "help_snapshot": "Guarda una foto del vídeo en el dispositivo",
-    "motion": "Movimiento",
     "thumbnail_entity": "Stream de la miniatura",
     "live_thumbnail": "Miniatura",
     "lt_default": "Predeterminada",
@@ -2491,7 +2489,6 @@ class LiveCameraCardEditor extends HTMLElement {
                     { name: "battery", selector: domain("sensor") },
                     { name: "charging", selector: domain("binary_sensor") },
                     { name: "connected", selector: domain("binary_sensor") },
-                    { name: "motion", selector: domain("binary_sensor") },
                   ],
                 },
               ],
@@ -2596,7 +2593,6 @@ class LiveCameraCardEditor extends HTMLElement {
         battery: cam.battery || "",
         connected: cam.connected || "",
         charging: cam.charging || "",
-        motion: typeof cam.motion === "string" ? cam.motion : "",
         thumbnail_entity: cam.thumbnail_entity || "",
         live_thumbnail: cam.live_thumbnail === true ? "live" : cam.live_thumbnail === false ? "photo" : "default",
         talk: cam.talk === true,
@@ -2688,8 +2684,7 @@ class LiveCameraCardEditor extends HTMLElement {
           if (sec[k]) cam[k] = sec[k];
           else delete cam[k];
         }
-        if (sec.motion) cam.motion = sec.motion;
-        else if (cam.motion !== false) delete cam.motion;
+        delete cam.motion; // no longer used
         if (sec.live_thumbnail === "live") cam.live_thumbnail = true;
         else if (sec.live_thumbnail === "photo") cam.live_thumbnail = false;
         else delete cam.live_thumbnail;

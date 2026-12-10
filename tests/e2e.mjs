@@ -60,10 +60,10 @@ await sleep(1200);
 check("tap switches camera", (await card((c) => c._active)) === "camera.giardino");
 check("only one player", (await card((c) => c.shadowRoot.querySelectorAll(".player > *").length)) === 1);
 
-// Motion
+// Motion is not shown (removed in 1.7.0)
 await page.evaluate(() => window.setState("binary_sensor.tapo_motion", "on"));
 await sleep(100);
-check("motion highlights the tile", await card((c) => c.shadowRoot.querySelectorAll(".tile")[2].classList.contains("motion")));
+check("motion does not change the tile", await card((c) => !c.shadowRoot.querySelector(".tile.motion")));
 await page.evaluate(() => window.setState("binary_sensor.tapo_motion", "off"));
 
 // PTZ: hold to move, positions
@@ -299,6 +299,32 @@ await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
 await sleep(1500);
 check("stream not found: switching still works", await card((c) => c._active === "camera.giardino" && c.shadowRoot.querySelector(".tag").textContent === "Live"));
 await page.evaluate(() => { window.NOTFOUND = false; });
+
+// Full screen where the page can't go full screen (iPhone): the card covers the screen
+const vp = page.viewportSize();
+await page.setViewportSize({ width: 1200, height: 800 });
+await mount({ cameras: CAMS }, 1500);
+await card((c) => {
+  c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
+  c.shadowRoot.querySelector(".full").click();
+});
+await sleep(300);
+check("iPhone full screen: the card covers the screen", await card((c) => {
+  const r = c.shadowRoot.querySelector(".body").getBoundingClientRect();
+  return c._coverFs && r.top <= 0 && r.left <= 0 && r.width >= innerWidth - 1 && r.height >= innerHeight - 1;
+}));
+check("full screen: thumbnails centred", await card((c) => {
+  const tiles = [...c.shadowRoot.querySelectorAll(".strip .tile")].map((t) => t.getBoundingClientRect());
+  const left = tiles[0].left, right = innerWidth - tiles[tiles.length - 1].right;
+  return left > 20 && Math.abs(left - right) < 4;
+}));
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
+await sleep(800);
+check("full screen: switching camera stays full screen", await card((c) => c._coverFs && c._active === "camera.giardino"));
+await card((c) => c.shadowRoot.querySelector(".full").click());
+await sleep(200);
+check("full screen: the button closes it", await card((c) => !c._coverFs && !c.shadowRoot.querySelector(".body.fs")));
+await page.setViewportSize(vp);
 
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0
+
+- Rimossa la parte del movimento: niente più bordo e pallino arancioni sulla miniatura quando la telecamera rileva movimento, niente sensore di movimento cercato sul dispositivo, campo `motion` tolto dall'editor. Una riga `motion:` rimasta nello YAML viene ignorata (e tolta al primo salvataggio dall'editor).
+- Tutto schermo: le miniature sono centrate sotto il video (scorrono se non ci stanno).
+- Tutto schermo su iPhone: Safari e l'app non permettono a una card di andare a tutto schermo, solo al video (si apriva il lettore del telefono, senza miniature). Ora la card copre lo schermo con la stessa vista del PC: video, miniature e pulsanti.
+- A tutto schermo, toccare una miniatura o una riconnessione non fa più uscire dal tutto schermo.
+
 ## 1.6.8
 
 - Se WebRTC Camera è installata ma il suo go2rtc non conosce lo stream (`stream not found`), la card passa da sola al lettore di Home Assistant invece di restare su "Riconnessione…". Il pannello `debug` lo segnala.

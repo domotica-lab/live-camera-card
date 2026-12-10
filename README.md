@@ -18,7 +18,7 @@ batteria delle telecamere a batteria) porta un solo video alla volta.
 - **LIVE e nome dove vuoi**, per non coprire la data stampata dalla
   telecamera: anche diversi per ogni telecamera.
 - **Batteria, ricarica e collegamento** su ogni miniatura, trovati da soli sul
-  dispositivo. La miniatura si illumina quando la telecamera rileva movimento.
+  dispositivo.
 - **Zoom**: rotella del mouse, pizzico o doppio tocco.
 - **PTZ**: tieni premuta una freccia e la telecamera continua a muoversi.
 - **Schermo intero** con tutte le telecamere in fila sotto.
@@ -118,7 +118,7 @@ angolo, LIVE va sopra.
 | `live_position`, `name_position` | Come sopra, solo per questa telecamera. |
 | `controls` | Entità come pulsanti sul video: `light`, `switch`, `siren`, `input_boolean` (accendi/spegni), `button` (premi), `script`, `scene`, `lock`. Ogni voce può avere `icon` e `name`. |
 | `ptz` | Pulsanti `button.*` per `left`, `right`, `up`, `down`. Se manca, li cerca sul dispositivo (`…_move_left`, `…_ptz_up`, …); `false` li nasconde. |
-| `battery`, `connected`, `charging`, `motion` | Sensori da usare se non vanno bene quelli trovati sul dispositivo. `motion: false` spegne l'evidenziazione. |
+| `battery`, `connected`, `charging` | Sensori da usare se non vanno bene quelli trovati sul dispositivo. |
 | `thumbnail_entity` | Stream più leggero per la miniatura (es. `camera.tapo_c410_sd_stream`). Con `thumbnail_refresh: live` di solito è meglio lasciarlo vuoto: la miniatura usa lo stesso stream del video grande e toccandola il video passa sopra all'istante, senza riconnettere. |
 | `debug` | `true` mostra sotto la card un pannello di diagnosi: stato di ogni miniatura live e del video grande, errori di collegamento e perché un passaggio ha riaperto la connessione. |
 | `live_thumbnail` | `true` / `false`: miniatura live o foto solo per questa telecamera, qualunque sia `thumbnail_refresh`. |
