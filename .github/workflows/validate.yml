@@ -21,6 +21,6 @@ jobs:
       - uses: hacs/action@main
         with:
           category: plugin
-          # Only needed to be listed in the HACS default store; set them in
-          # the repository's About box, then drop this line.
-          ignore: "description topics"
+          # HACS default store: no ignores allowed. Drop this line once the
+          # repository has topics (About box on GitHub).
+          ignore: "topics"
