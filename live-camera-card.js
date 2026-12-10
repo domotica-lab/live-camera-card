@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.7";
+const VERSION = "1.4.8";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -447,7 +447,9 @@ class LiveCameraCard extends HTMLElement {
     this._muted = true;
     this._built = false;
     this._visible = false;
-    this._frames = {}; // entity -> { url, t }: last frame of the live video
+    // entity -> { url, t }: last frame of the live video. Kept on the device,
+    // so a reopened pop-up (or app) shows a picture straight away.
+    this._frames = this._loadFrames();
     this._sib = { reg: null, t: 0, map: new Map() }; // device siblings, cached
     this._zoom = { z: 1, x: 0, y: 0 };
     this._onVisibility = () => {
@@ -1030,10 +1032,7 @@ class LiveCameraCard extends HTMLElement {
       if (ph.getAttribute("icon") !== icon) ph.setAttribute("icon", icon);
       const url = this._thumbUrl(cam);
       const img = tile.querySelector("img");
-      if (url && img.dataset.src !== url) {
-        img.dataset.src = url;
-        img.src = url;
-      }
+      this._showPic(img, url, cam.entity);
     }
     this._updateViewer(cams);
     this._syncMinis();
@@ -1242,10 +1241,8 @@ class LiveCameraCard extends HTMLElement {
     // The still keeps exactly the video's frame (same box, same crop).
     const still = root.querySelector(".still");
     const url = this._thumbUrl(cam);
-    if (url && still.dataset.src !== url) {
-      still.dataset.src = url;
-      still.src = url;
-    } else if (!url) {
+    if (url) this._showPic(still, url, cam.entity);
+    else {
       still.hidden = true;
       still.dataset.src = "";
     }
@@ -1523,9 +1520,59 @@ class LiveCameraCard extends HTMLElement {
       const url = c.toDataURL("image/jpeg", 0.75);
       if (url.length < 100) return false; // "data:," — nothing drawn
       this._frames[entity] = { url, t: Date.now() };
+      this._saveFrames();
       return true;
     } catch (e) {
       return false; // e.g. a cross-origin stream: keep the snapshot
+    }
+  }
+
+  /**
+   * Show a new picture without a blank in between: what is on screen (or the
+   * last frame seen) stays until the new one has loaded. Snapshots of some
+   * cameras take seconds, or fail: the old picture then simply stays.
+   */
+  _showPic(img, url, entity) {
+    if (!url || img.dataset.src === url) return;
+    img.dataset.src = url;
+    const shown = img.getAttribute("src") && img.complete && img.naturalWidth > 0 && !img.hidden;
+    if (!shown) {
+      const f = this._frames[entity];
+      if (!f || f.url === url || /^data:/.test(url)) {
+        img.src = url;
+        return;
+      }
+      img.src = f.url;
+    }
+    if (/^data:/.test(url)) {
+      img.src = url;
+      return;
+    }
+    const pre = new Image();
+    pre.onload = () => {
+      if (img.dataset.src === url) img.src = url;
+    };
+    pre.src = url;
+  }
+
+  _loadFrames() {
+    try {
+      const o = JSON.parse(localStorage.getItem("live-camera-card:frames") || "{}");
+      return o && typeof o === "object" ? o : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  /** At most every 30 s: a few small JPEGs, one per camera. */
+  _saveFrames() {
+    const now = Date.now();
+    if (now - (this._framesSaved || 0) < 30000) return;
+    this._framesSaved = now;
+    try {
+      localStorage.setItem("live-camera-card:frames", JSON.stringify(this._frames));
+    } catch (e) {
+      /* full or blocked: they stay in memory only */
     }
   }
 

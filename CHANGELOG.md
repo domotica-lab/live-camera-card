@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.8
+
+- **Niente più riquadri grigi all'apertura del pop-up:** la card salva sul
+  dispositivo l'ultimo fotogramma di ogni telecamera e lo mostra subito
+  all'apertura (anche dopo aver chiuso l'app), finché il video non parte.
+- **Le immagini non spariscono più mentre si aggiornano:** una nuova foto
+  sostituisce quella vecchia solo quando è arrivata. Le foto delle Tapo
+  possono metterci secondi, o non arrivare: intanto resta l'ultima immagine.
+
 ## 1.4.7
 
 Le novità della 1.4.4–1.4.6 rese più prudenti:

@@ -249,6 +249,12 @@ check("frozen live thumbnail is reopened", (await page.evaluate(() => window.OPE
   (await card((c) => !!c._minis["camera.giardino"] && c._minis["camera.giardino"]._lccStart)) !== firstMini);
 check("last frame of a live thumbnail kept", await card((c) => !!c._frames["camera.giardino"]));
 
+// Last frames are kept on the device: a reopened page has a picture straight away
+await mount({ cameras: CAMS }, 3500);
+await page.reload();
+await mount({ cameras: CAMS, autoplay: false }, 300);
+check("last frames survive a reload", await card((c) => !!(c._frames["camera.portone"] && c._frames["camera.portone"].url.startsWith("data:image/jpeg"))));
+
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnails: false, thumbnail_refresh: "live" }, 1500);
