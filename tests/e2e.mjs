@@ -202,7 +202,7 @@ const cfg = await page.evaluate(() => {
   const v = ed._formData();
   v.connect_timeout = 45;
   v.sec_thumbs = { thumbnail_layout: "row" }; // older Home Assistant: nested section
-  v["cam_camera.tapo_hd_stream"] = { ...v["cam_camera.tapo_hd_stream"], live_thumbnail: "photo", talk: true };
+  v["cam_camera.tapo_hd_stream"] = { ...v["cam_camera.tapo_hd_stream"], live_thumbnail: "photo", talk: true, sub_sensors: { battery: "sensor.tapo_battery" } };
   let out = null;
   ed.addEventListener("config-changed", (e) => (out = e.detail.config));
   ed._changed(v);
@@ -212,7 +212,8 @@ check(
   "editor writes the options",
   cfg && cfg.connect_timeout === 45 && cfg.thumbnail_layout === "row" &&
     !("motion_switch" in cfg) && !("accent_color" in cfg) && !("sec_thumbs" in cfg) &&
-    cfg.cameras[0].live_thumbnail === false && cfg.cameras[0].talk === true,
+    cfg.cameras[0].live_thumbnail === false && cfg.cameras[0].talk === true &&
+    cfg.cameras[0].battery === "sensor.tapo_battery" && !("sub_sensors" in cfg.cameras[0]),
   JSON.stringify(cfg)
 );
 

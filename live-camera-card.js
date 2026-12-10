@@ -45,7 +45,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.3.0";
+const VERSION = "1.3.1";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -1681,6 +1681,11 @@ class LiveCameraCard extends HTMLElement {
 
 const EDITOR_LABELS = {
   it: {
+    sub_ptz: "Frecce PTZ — vuoto: trovate sul dispositivo",
+    sub_sensors: "Sensori e stream miniatura — vuoto: trovati sul dispositivo",
+    help_muted: "Puoi sempre accenderlo dal pulsante sul video",
+    help_talk: "Pulsante 🎤 sul video: tocca per parlare, ritocca per smettere",
+    help_ptz_off: "Nasconde le frecce anche se la telecamera si muove",
     sec_play: "Riproduzione",
     sec_thumbs: "Miniature",
     sec_labels: "Etichette sul video",
@@ -1728,10 +1733,6 @@ const EDITOR_LABELS = {
     icon_for: "Icona",
     help_autostart: "Spento: parte solo la telecamera che tocchi",
     help_thumbnail_refresh: "Secondi tra le foto delle telecamere ferme; 0 = solo all'apertura",
-    help_battery: "Vuoto: trovata sul dispositivo",
-    help_connected: "Vuoto: trovato sul dispositivo",
-    help_charging: "Vuoto: trovato sul dispositivo",
-    help_ptz_off: "Vuoto sotto: frecce trovate sul dispositivo",
     help_cameras: "Vuoto: tutte le telecamere",
     help_autoplay: "Vuoto: la prima",
     help_mode: "Automatico: WebRTC, se non disponibile MSE",
@@ -1739,15 +1740,12 @@ const EDITOR_LABELS = {
     snapshot: "Pulsante foto",
     help_snapshot: "Salva una foto del video sul dispositivo",
     motion: "Movimento",
-    help_motion: "Vuoto: trovato sul dispositivo",
     thumbnail_entity: "Stream miniatura",
-    help_thumbnail_entity: "Vuoto: lo stream SD del dispositivo, se c'è",
     live_thumbnail: "Miniatura",
     lt_default: "Predefinita",
     lt_live: "Live",
     lt_photo: "Foto",
     talk: "Parla",
-    help_talk: "Microfono verso la telecamera (WebRTC, audio bidirezionale)",
     thumbnail_layout: "Miniature",
     layout_auto: "Automatico",
     layout_grid: "Griglia",
@@ -1755,6 +1753,11 @@ const EDITOR_LABELS = {
     help_thumbnail_layout: "Automatico: fila scorrevole da 9 telecamere",
   },
   en: {
+    sub_ptz: "PTZ arrows — empty: found on the device",
+    sub_sensors: "Sensors and thumbnail stream — empty: found on the device",
+    help_muted: "You can always turn it on from the button on the video",
+    help_talk: "🎤 button on the video: tap to talk, tap again to stop",
+    help_ptz_off: "Hides the arrows even if the camera can move",
     sec_play: "Playback",
     sec_thumbs: "Thumbnails",
     sec_labels: "Labels on the video",
@@ -1802,10 +1805,6 @@ const EDITOR_LABELS = {
     icon_for: "Icon",
     help_autostart: "Off: only the camera you tap plays",
     help_thumbnail_refresh: "Seconds between photos of idle cameras; 0 = only on open",
-    help_battery: "Empty: found on the device",
-    help_connected: "Empty: found on the device",
-    help_charging: "Empty: found on the device",
-    help_ptz_off: "Empty below: arrows found on the device",
     help_cameras: "Empty: every camera",
     help_autoplay: "Empty: the first one",
     help_mode: "Automatic: WebRTC, else MSE",
@@ -1813,15 +1812,12 @@ const EDITOR_LABELS = {
     snapshot: "Snapshot button",
     help_snapshot: "Save a photo of the video to the device",
     motion: "Motion",
-    help_motion: "Empty: found on the device",
     thumbnail_entity: "Thumbnail stream",
-    help_thumbnail_entity: "Empty: the device's SD stream, if any",
     live_thumbnail: "Thumbnail",
     lt_default: "Default",
     lt_live: "Live",
     lt_photo: "Photo",
     talk: "Talk",
-    help_talk: "Microphone to the camera (WebRTC, two-way audio)",
     thumbnail_layout: "Thumbnails",
     layout_auto: "Automatic",
     layout_grid: "Grid",
@@ -1829,6 +1825,11 @@ const EDITOR_LABELS = {
     help_thumbnail_layout: "Automatic: scrolling row from 9 cameras",
   },
   de: {
+    "sub_ptz": "PTZ-Pfeile — leer: am Gerät gefunden",
+    "sub_sensors": "Sensoren und Vorschau-Stream — leer: am Gerät gefunden",
+    "help_muted": "Über die Taste im Video jederzeit einschaltbar",
+    "help_talk": "🎤-Taste im Video: tippen zum Sprechen, erneut tippen zum Beenden",
+    "help_ptz_off": "Blendet die Pfeile aus, auch wenn die Kamera schwenkbar ist",
     "sec_play": "Wiedergabe",
     "sec_thumbs": "Vorschaubilder",
     "sec_labels": "Beschriftungen im Video",
@@ -1872,10 +1873,6 @@ const EDITOR_LABELS = {
     "icon_for": "Symbol",
     "help_autostart": "Aus: nur die angetippte Kamera startet",
     "help_thumbnail_refresh": "Sekunden zwischen Fotos ruhender Kameras; 0 = nur beim Öffnen",
-    "help_battery": "Leer: am Gerät gefunden",
-    "help_connected": "Leer: am Gerät gefunden",
-    "help_charging": "Leer: am Gerät gefunden",
-    "help_ptz_off": "Unten leer: Pfeile am Gerät gefunden",
     "help_cameras": "Leer: alle Kameras",
     "help_autoplay": "Leer: die erste",
     "help_mode": "Automatisch: WebRTC, sonst MSE",
@@ -1883,15 +1880,12 @@ const EDITOR_LABELS = {
     "snapshot": "Foto-Taste",
     "help_snapshot": "Speichert ein Foto des Videos auf dem Gerät",
     "motion": "Bewegung",
-    "help_motion": "Leer: am Gerät gefunden",
     "thumbnail_entity": "Vorschau-Stream",
-    "help_thumbnail_entity": "Leer: der SD-Stream des Geräts, falls vorhanden",
     "live_thumbnail": "Vorschaubild",
     "lt_default": "Standard",
     "lt_live": "Live",
     "lt_photo": "Foto",
     "talk": "Sprechen",
-    "help_talk": "Mikrofon zur Kamera (WebRTC, Gegensprechen)",
     "thumbnail_layout": "Vorschaubilder",
     "layout_auto": "Automatisch",
     "layout_grid": "Raster",
@@ -1899,6 +1893,11 @@ const EDITOR_LABELS = {
     "help_thumbnail_layout": "Automatisch: scrollende Reihe ab 9 Kameras",
   },
   fr: {
+    "sub_ptz": "Flèches PTZ — vide : trouvées sur l'appareil",
+    "sub_sensors": "Capteurs et flux miniature — vide : trouvés sur l'appareil",
+    "help_muted": "Réactivable à tout moment avec le bouton sur la vidéo",
+    "help_talk": "Bouton 🎤 sur la vidéo : touchez pour parler, encore pour arrêter",
+    "help_ptz_off": "Masque les flèches même si la caméra est motorisée",
     "sec_play": "Lecture",
     "sec_thumbs": "Miniatures",
     "sec_labels": "Étiquettes sur la vidéo",
@@ -1942,10 +1941,6 @@ const EDITOR_LABELS = {
     "icon_for": "Icône",
     "help_autostart": "Désactivé : seule la caméra touchée démarre",
     "help_thumbnail_refresh": "Secondes entre les photos des caméras inactives ; 0 = seulement à l'ouverture",
-    "help_battery": "Vide : trouvée sur l'appareil",
-    "help_connected": "Vide : trouvé sur l'appareil",
-    "help_charging": "Vide : trouvé sur l'appareil",
-    "help_ptz_off": "Vide ci-dessous : flèches trouvées sur l'appareil",
     "help_cameras": "Vide : toutes les caméras",
     "help_autoplay": "Vide : la première",
     "help_mode": "Automatique : WebRTC, sinon MSE",
@@ -1953,15 +1948,12 @@ const EDITOR_LABELS = {
     "snapshot": "Bouton photo",
     "help_snapshot": "Enregistre une photo de la vidéo sur l'appareil",
     "motion": "Mouvement",
-    "help_motion": "Vide : trouvé sur l'appareil",
     "thumbnail_entity": "Flux de la vignette",
-    "help_thumbnail_entity": "Vide : le flux SD de l'appareil, s'il existe",
     "live_thumbnail": "Vignette",
     "lt_default": "Par défaut",
     "lt_live": "Direct",
     "lt_photo": "Photo",
     "talk": "Parler",
-    "help_talk": "Micro vers la caméra (WebRTC, audio bidirectionnel)",
     "thumbnail_layout": "Vignettes",
     "layout_auto": "Automatique",
     "layout_grid": "Grille",
@@ -1969,6 +1961,11 @@ const EDITOR_LABELS = {
     "help_thumbnail_layout": "Automatique : rangée défilante dès 9 caméras",
   },
   es: {
+    "sub_ptz": "Flechas PTZ — vacío: encontradas en el dispositivo",
+    "sub_sensors": "Sensores y stream de miniatura — vacío: encontrados en el dispositivo",
+    "help_muted": "Siempre puedes activarlo con el botón del vídeo",
+    "help_talk": "Botón 🎤 en el vídeo: toca para hablar, otra vez para parar",
+    "help_ptz_off": "Oculta las flechas aunque la cámara se mueva",
     "sec_play": "Reproducción",
     "sec_thumbs": "Miniaturas",
     "sec_labels": "Etiquetas en el vídeo",
@@ -2012,10 +2009,6 @@ const EDITOR_LABELS = {
     "icon_for": "Icono",
     "help_autostart": "Apagado: solo arranca la cámara que tocas",
     "help_thumbnail_refresh": "Segundos entre fotos de las cámaras en reposo; 0 = solo al abrir",
-    "help_battery": "Vacío: encontrada en el dispositivo",
-    "help_connected": "Vacío: encontrado en el dispositivo",
-    "help_charging": "Vacío: encontrado en el dispositivo",
-    "help_ptz_off": "Vacío abajo: flechas encontradas en el dispositivo",
     "help_cameras": "Vacío: todas las cámaras",
     "help_autoplay": "Vacío: la primera",
     "help_mode": "Automático: WebRTC, si no MSE",
@@ -2023,15 +2016,12 @@ const EDITOR_LABELS = {
     "snapshot": "Botón de foto",
     "help_snapshot": "Guarda una foto del vídeo en el dispositivo",
     "motion": "Movimiento",
-    "help_motion": "Vacío: encontrado en el dispositivo",
     "thumbnail_entity": "Stream de la miniatura",
-    "help_thumbnail_entity": "Vacío: el stream SD del dispositivo, si existe",
     "live_thumbnail": "Miniatura",
     "lt_default": "Predeterminada",
     "lt_live": "En vivo",
     "lt_photo": "Foto",
     "talk": "Hablar",
-    "help_talk": "Micrófono hacia la cámara (WebRTC, audio bidireccional)",
     "thumbnail_layout": "Miniaturas",
     "layout_auto": "Automático",
     "layout_grid": "Cuadrícula",
@@ -2115,39 +2105,51 @@ class LiveCameraCardEditor extends HTMLElement {
               schema: [
                 { name: "live_position", selector: this._posSelector(true) },
                 { name: "name_position", selector: this._posSelector(true) },
-                { name: "thumbnail_entity", selector: domain("camera") },
                 { name: "live_thumbnail", selector: this._select(["default", "live", "photo"], (v) => this._l(`lt_${v}`)) },
-              ],
-            },
-            {
-              type: "grid",
-              name: "",
-              schema: [
-                { name: "battery", selector: domain("sensor") },
-                { name: "charging", selector: domain("binary_sensor") },
-                { name: "connected", selector: domain("binary_sensor") },
-                { name: "motion", selector: domain("binary_sensor") },
               ],
             },
             { name: "controls", selector: { entity: { multiple: true } } },
             ...(icons.length ? [{ type: "grid", name: "", schema: icons }] : []),
-            {
-              type: "grid",
-              name: "",
-              schema: [
-                { name: "talk", selector: { boolean: {} } },
-                { name: "ptz_off", selector: { boolean: {} } },
-              ],
-            },
+            { name: "talk", selector: { boolean: {} } },
+            { name: "ptz_off", selector: { boolean: {} } },
             ...(c.ptz === false
               ? []
               : [
                   {
-                    type: "grid",
-                    name: "",
-                    schema: ["up", "down", "left", "right"].map((d) => ({ name: `ptz_${d}`, selector: domain("button") })),
+                    type: "expandable",
+                    name: "sub_ptz",
+                    flatten: true,
+                    title: this._l("sub_ptz"),
+                    icon: "mdi:arrow-all",
+                    schema: [
+                      {
+                        type: "grid",
+                        name: "",
+                        schema: ["up", "down", "left", "right"].map((d) => ({ name: `ptz_${d}`, selector: domain("button") })),
+                      },
+                    ],
                   },
                 ]),
+            {
+              type: "expandable",
+              name: "sub_sensors",
+              flatten: true,
+              title: this._l("sub_sensors"),
+              icon: "mdi:tune-variant",
+              schema: [
+                {
+                  type: "grid",
+                  name: "",
+                  schema: [
+                    { name: "thumbnail_entity", selector: domain("camera") },
+                    { name: "battery", selector: domain("sensor") },
+                    { name: "charging", selector: domain("binary_sensor") },
+                    { name: "connected", selector: domain("binary_sensor") },
+                    { name: "motion", selector: domain("binary_sensor") },
+                  ],
+                },
+              ],
+            },
           ],
         };
       });
@@ -2159,15 +2161,9 @@ class LiveCameraCardEditor extends HTMLElement {
     return [
       { name: "cameras", selector: { entity: { multiple: true, filter } } },
       this._section("sec_play", "mdi:play-circle-outline", [
-        {
-          type: "grid",
-          name: "",
-          schema: [
-            { name: "autostart", selector: { boolean: {} } },
-            { name: "muted", selector: { boolean: {} } },
-            { name: "snapshot", selector: { boolean: {} } },
-          ],
-        },
+        { name: "autostart", selector: { boolean: {} } },
+        { name: "muted", selector: { boolean: {} } },
+        { name: "snapshot", selector: { boolean: {} } },
         ...(c.autoplay === false ? [] : [{ name: "autoplay", selector: { entity: { filter } } }]),
       ], true),
       this._section("sec_thumbs", "mdi:view-grid-outline", [
@@ -2317,8 +2313,9 @@ class LiveCameraCardEditor extends HTMLElement {
     const config = { ...old, type: old.type || "custom:live-camera-card" };
     const cams = (value.cameras || []).map((id) => {
       const cam = { ...(byEntity[id] || {}), entity: id };
-      const sec = value[`cam_${id}`];
+      let sec = value[`cam_${id}`];
       if (sec) {
+        for (const k of ["sub_ptz", "sub_sensors"]) if (sec[k] && typeof sec[k] === "object") sec = { ...sec, ...sec[k] };
         if (sec.name) cam.name = sec.name;
         else delete cam.name;
         for (const k of ["live_position", "name_position"]) {

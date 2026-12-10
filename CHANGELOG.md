@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1
+
+- **Editor allineato:** gli interruttori stanno uno per riga, con l'interruttore
+  sempre a destra; nella sezione di ogni telecamera i menu a tendina sono
+  affiancati tra loro e i selettori di entità tra loro. Sensori, stream della
+  miniatura e frecce PTZ sono in sottosezioni chiuse, perché di solito si
+  trovano da soli. Spariti i suggerimenti ripetuti sotto ogni campo.
+- Il suggerimento di "Parla" spiega che è un pulsante: tocca per parlare,
+  ritocca per smettere.
+
 ## 1.3.0
 
 Card più semplice: tolte le funzioni poco usate, editor riordinato.
