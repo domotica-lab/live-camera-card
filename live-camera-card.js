@@ -45,7 +45,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.1.2";
+const VERSION = "1.1.3";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",

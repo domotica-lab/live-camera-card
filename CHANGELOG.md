@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3
+
+- Le release vengono create solo dopo che il controllo di HACS è passato su
+  quella versione. Nessuna modifica alla card.
+
 ## 1.1.2
 
 - Pronta per l'elenco ufficiale di HACS: il controllo di HACS passa senza

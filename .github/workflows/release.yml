@@ -1,13 +1,14 @@
 name: Release
-# Creates the tag and GitHub release when the card's VERSION changes on main.
+# Creates the tag and GitHub release when the card's VERSION changes on main,
+# only after the Validate workflow (HACS action included) has passed on that
+# commit: HACS asks for releases made after a successful validation.
 # The release notes are that version's section of CHANGELOG.md; the card file
 # is attached, which is what HACS downloads.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - live-camera-card.js
+  workflow_run:
+    workflows: [Validate]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -19,9 +20,14 @@ concurrency:
 
 jobs:
   release:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
 
       - name: Read version
         id: version
@@ -61,4 +67,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${{ steps.version.outputs.version }}"
-          gh release create "$v" live-camera-card.js --title "$v" --notes-file notes.md --target "$GITHUB_SHA" --latest
+          gh release create "$v" live-camera-card.js --title "$v" --notes-file notes.md --target "$SHA" --latest
