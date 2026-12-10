@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.6.5";
+const VERSION = "1.6.6";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1935,8 +1935,13 @@ class LiveCameraCard extends HTMLElement {
     const ownStream = oldCam && !(oldCam.liveEntity && this._state(oldCam.liveEntity));
     if (old && box && live && ownStream) {
       const now = Date.now();
-      Object.assign(old, { _lccOk: true, _lccStart: now, _lccProgress: now, _lccSource: oldId });
-      old.classList.add("ok");
+      // WebRTC Camera keeps its stream when moved; Home Assistant's own player
+      // reconnects, so its tile keeps the last picture until it runs again.
+      const keeps = old.tagName === "WEBRTC-CAMERA";
+      const ov = this._video(old);
+      if (!keeps && ov && ov.readyState >= 2) this._grabFrame(ov, oldId, 0);
+      Object.assign(old, { _lccOk: keeps, _lccStart: now, _lccProgress: now, _lccSource: oldId, _lccTime: undefined });
+      old.classList.toggle("ok", keeps);
       const v = this._video(old);
       if (v) v.muted = true;
       this._minis[oldId] = old;

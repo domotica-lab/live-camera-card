@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.6
+
+- Senza WebRTC Camera: dopo un cambio di telecamera la miniatura del video appena lasciato mostra l'ultima immagine finché il lettore di Home Assistant non si è ricollegato, invece di un riquadro nero.
+
 ## 1.6.5
 
 - Senza WebRTC Camera le miniature live ora funzionano: usano il lettore di Home Assistant come il video grande, invece dello stream MJPEG che con le Tapo non partiva mai (restavano foto e ogni tocco ricollegava). Toccando una miniatura il video passa sopra in circa 0,3 s; con WebRTC Camera installato resta istantaneo.
