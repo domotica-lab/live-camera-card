@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.1
+
+- **Privacy accesa: nessuno stream, nessun "Collegamento…".** Con la privacy
+  attiva la Tapo non manda video (al massimo l'immagine "Privacy Mode is on"),
+  quindi il video restava su "Collegamento…" senza mai partire. Ora la card non
+  apre lo stream di una telecamera in privacy: mostra l'ultima immagine con
+  l'etichetta "Privacy attiva", e nemmeno la sua miniatura live si collega.
+  Quando spegni la privacy (anche dal pulsante sul video) il video parte da
+  solo.
+
 ## 1.6.0
 
 - **Cambio telecamera istantaneo, senza ricollegare niente:** con le

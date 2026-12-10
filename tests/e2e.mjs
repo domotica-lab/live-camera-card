@@ -220,20 +220,17 @@ await sleep(14500);
 check("stuck live thumbnail falls back to the snapshot", await card((c) => !c._minis["camera.tapo_hd_stream"] && !!c._minis["camera.giardino"]));
 await page.evaluate(() => (window.DEAD = []));
 
-// Privacy mode: a still picture is not a frozen stream
-for (const [priv, expectReopen] of [["on", false], ["off", true]]) {
-  await page.evaluate((p) => window.setState("switch.tapo_privacy", p), priv);
-  await mount({ cameras: CAMS, autoplay: "camera.tapo_hd_stream" }, 1500);
-  await card((c) => {
-    const v = c._video(c._player);
-    Object.defineProperty(v, "currentTime", { get: () => 1, configurable: true });
-  });
-  await page.evaluate(() => (window.OPENED = []));
-  await sleep(10000);
-  const reopened = (await page.evaluate(() => window.OPENED)).includes("camera.tapo_hd_stream");
-  check(`privacy ${priv}: still picture ${expectReopen ? "reopens" : "keeps playing"}`, reopened === expectReopen,
-    `tag=${await card((c) => c.shadowRoot.querySelector(".tag").textContent)}`);
-}
+// Privacy mode: no stream is opened; it starts by itself when privacy goes off
+await page.evaluate(() => window.setState("switch.tapo_privacy", "on"));
+await page.evaluate(() => (window.OPENED = []));
+await mount({ cameras: CAMS, autoplay: "camera.tapo_hd_stream", thumbnail_refresh: "live" }, 2500);
+check("privacy: no stream opened", !(await page.evaluate(() => window.OPENED)).some((e) => e.startsWith("camera.tapo")),
+  JSON.stringify(await page.evaluate(() => window.OPENED)));
+check("privacy: says so", await card((c) => c._active === "camera.tapo_hd_stream" &&
+  c.shadowRoot.querySelector(".tag").textContent === "Privacy on"));
+await page.evaluate(() => window.setState("switch.tapo_privacy", "off"));
+await sleep(1500);
+check("privacy off: the video starts", await card((c) => c._active === "camera.tapo_hd_stream" && c._playing));
 
 // A live thumbnail that froze after playing is opened again, its last frame kept
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2500);
@@ -268,24 +265,6 @@ check("live thumbnail moves up at once", await card((c) => {
 await sleep(3500);
 check("then the full stream takes over", await card((c) => !c.shadowRoot.querySelector(".preview > *") && c._playing && c._active === "camera.tapo_hd_stream"));
 await page.evaluate(() => (window.SLOW = {}));
-
-// Privacy mode from the start: a still picture still counts as running
-await page.evaluate(() => {
-  window.STILL = ["tapo_hd_stream", "tapo_sd_stream"];
-  window.setState("switch.tapo_privacy", "on");
-});
-await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 3500);
-check("still live thumbnail is shown", await card((c) => !!c._minis["camera.tapo_hd_stream"] && c._minis["camera.tapo_hd_stream"]._lccOk));
-await card((c) => c.shadowRoot.querySelectorAll(".tile")[2].click());
-await sleep(300);
-check("still live thumbnail moves up at once", await card((c) => !!c.shadowRoot.querySelector(".preview > *")));
-await sleep(1500);
-check("still full stream counts as live", await card((c) => c.shadowRoot.querySelector(".tag").textContent === "Live" &&
-  c.shadowRoot.querySelector(".viewer").classList.contains("started")));
-await page.evaluate(() => {
-  window.STILL = [];
-  window.setState("switch.tapo_privacy", "off");
-});
 
 // Live thumbnails on the camera's own stream: switching swaps the videos, nothing reconnects
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 3500);

@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.6.0";
+const VERSION = "1.6.1";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -74,6 +74,7 @@ const STRINGS = {
     loading: "Collegamento…",
     stopped: "In pausa",
     failed: "Non raggiungibile",
+    privacy: "Privacy attiva",
     reconnecting: "Riconnessione…",
     talk: "Parla",
     snapshot: "Foto",
@@ -95,6 +96,7 @@ const STRINGS = {
     loading: "Connecting…",
     stopped: "Paused",
     failed: "Unreachable",
+    privacy: "Privacy on",
     reconnecting: "Reconnecting…",
     talk: "Talk",
     snapshot: "Snapshot",
@@ -116,6 +118,7 @@ const STRINGS = {
     "loading": "Verbinde…",
     "stopped": "Pausiert",
     "failed": "Nicht erreichbar",
+    "privacy": "Privatsphäre an",
     "reconnecting": "Verbinde neu…",
     "talk": "Sprechen",
     "snapshot": "Foto",
@@ -137,6 +140,7 @@ const STRINGS = {
     "loading": "Connexion…",
     "stopped": "En pause",
     "failed": "Injoignable",
+    "privacy": "Confidentialité activée",
     "reconnecting": "Reconnexion…",
     "talk": "Parler",
     "snapshot": "Photo",
@@ -158,6 +162,7 @@ const STRINGS = {
     "loading": "Conectando…",
     "stopped": "En pausa",
     "failed": "Inalcanzable",
+    "privacy": "Privacidad activada",
     "reconnecting": "Reconectando…",
     "talk": "Hablar",
     "snapshot": "Foto",
@@ -769,6 +774,12 @@ class LiveCameraCard extends HTMLElement {
     return `${bolt}<span class="bat ${cls}" aria-label="${this._t("battery")} ${v}%">${v}%</span>`;
   }
 
+  /** Privacy mode on: the camera shows nothing live, so no stream is opened. */
+  _private(cam) {
+    const st = cam && this._state(cam.privacy);
+    return !!st && st.state === "on";
+  }
+
   _hasPtz(cam) {
     const p = cam.ptz;
     return !!(p && ["left", "right", "up", "down"].some((d) => this._state(p[d])));
@@ -1038,6 +1049,11 @@ class LiveCameraCard extends HTMLElement {
       const img = tile.querySelector("img");
       this._showPic(img, url, cam.entity);
     }
+    const act = cams.find((c) => c.entity === this._active);
+    if (this._privacyHold && act && !this._private(act)) {
+      this._play(act.entity, true); // privacy turned off: start the video
+      return;
+    }
     this._updateViewer(cams);
     this._syncMinis();
   }
@@ -1055,7 +1071,7 @@ class LiveCameraCard extends HTMLElement {
     if (on) {
       for (const cam of this._cameras()) {
         const live = cam.liveThumb === null ? this._liveThumbs() : cam.liveThumb;
-        if (!live || cam.entity === this._active || this._status(cam) === "na") continue;
+        if (!live || cam.entity === this._active || this._status(cam) === "na" || this._private(cam)) continue;
         // Didn't start a moment ago: the snapshot for a minute, then try again.
         if (Date.now() - (this._miniFail[cam.entity] || 0) < 60000) continue;
         const sub = cam.thumbEntity && this._state(cam.thumbEntity) ? cam.thumbEntity : cam.entity;
@@ -1204,14 +1220,16 @@ class LiveCameraCard extends HTMLElement {
       cams.find((c) => c.entity === this._last) ||
       this._previewCam(cams);
     const viewer = root.querySelector(".viewer");
-    const state = !active
+    const state = active && this._privacyHold
+      ? "privacy"
+      : !active
       ? this._connWait
         ? "loading"
         : "stopped"
       : this._playing && !this._stalled
       ? "playing"
       : "loading";
-    viewer.classList.remove("playing", "loading", "stopped");
+    viewer.classList.remove("playing", "loading", "stopped", "privacy");
     viewer.classList.add(state);
     viewer.classList.toggle("started", !!(active && this._everPlayed));
     root.querySelector(".pname").textContent = cam.name;
@@ -1223,7 +1241,9 @@ class LiveCameraCard extends HTMLElement {
     const previewing = state === "loading" && !!this._previewEl && !this._stalled;
     tag.className = `tag glass ${state === "playing" || previewing ? "live" : ""}`;
     tag.textContent =
-      state === "playing" || previewing
+      state === "privacy"
+        ? this._t("privacy")
+        : state === "playing" || previewing
         ? this._t("live")
         : state === "loading"
         ? this._t(this._reconnecting || this._stalled || this._connWait ? "reconnecting" : "loading")
@@ -1355,6 +1375,19 @@ class LiveCameraCard extends HTMLElement {
     // keep: reopen the same camera (frozen picture, talk on/off).
     if (this._active === entity && !keep) return;
     if (!keep && this._swap(entity)) return;
+    const target = this._cameras().find((c) => c.entity === entity);
+    if (this._private(target)) {
+      // Nothing to stream: keep the camera selected, open it when privacy goes off.
+      this._stop(true);
+      this._active = entity;
+      this._last = entity;
+      this._failed = null;
+      this._privacyHold = true;
+      this._resetZoom();
+      if (this._built) this._update();
+      return;
+    }
+    this._privacyHold = false;
     // An always-on camera whose live thumbnail is running: that video moves
     // up at once (same stream, nothing to reconnect) and stays until the
     // full-quality stream is ready. Battery cameras have no live thumbnail
@@ -1893,6 +1926,7 @@ class LiveCameraCard extends HTMLElement {
     this._dispose(this._player);
     this._player = null;
     this._dropPreview();
+    this._privacyHold = false;
     this._playing = false;
     this._stalled = false;
     this._talking = false;
