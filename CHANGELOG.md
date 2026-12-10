@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.7
+
+Le novità della 1.4.4–1.4.6 rese più prudenti:
+
+- Il video grande, una volta partito, resta sempre visibile (prima spariva per
+  un attimo se il telefono rallentava). Lo stesso per le miniature live.
+- Una miniatura live ferma viene riaperta solo dopo 20 secondi (prima 10) e al
+  massimo una volta al minuto: niente più riaperture continue.
+- L'ultimo fotogramma delle miniature si salva ogni 30 secondi (prima 10) e
+  senza ridisegnare la card: meno lavoro per il telefono.
+
 ## 1.4.6
 
 - **Il "?" blu non compare più, in nessun caso:** è l'immagine provvisoria del

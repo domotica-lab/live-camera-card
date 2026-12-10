@@ -244,7 +244,7 @@ await card((c) => {
 });
 const firstMini = await card((c) => c._minis["camera.giardino"]._lccStart);
 await page.evaluate(() => (window.OPENED = []));
-await sleep(12000);
+await sleep(22000);
 check("frozen live thumbnail is reopened", (await page.evaluate(() => window.OPENED)).includes("camera.giardino") &&
   (await card((c) => !!c._minis["camera.giardino"] && c._minis["camera.giardino"]._lccStart)) !== firstMini);
 check("last frame of a live thumbnail kept", await card((c) => !!c._frames["camera.giardino"]));

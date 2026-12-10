@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.6";
+const VERSION = "1.4.7";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1100,10 +1100,10 @@ class LiveCameraCard extends HTMLElement {
           el._lccProgress = now;
           el._lccOk = true;
         }
-        el.classList.toggle("ok", playing);
+        if (el._lccOk) el.classList.add("ok");
         // The last frame stays under the video: what the tile shows if the
         // live thumbnail stops, instead of an empty tile.
-        if (playing && this._grabFrame(v, id, 10000)) this._update();
+        if (playing) this._grabFrame(v, id, 30000);
       }
       if (!el._lccOk && now - el._lccStart > 15000) {
         this._miniFail[id] = now;
@@ -1115,7 +1115,9 @@ class LiveCameraCard extends HTMLElement {
       // Started, then froze (Wi-Fi hiccup, the phone paused it…): open it again.
       const cam = this._cameras().find((c) => c.entity === id);
       const priv = cam && this._state(cam.privacy);
-      if (el._lccOk && now - el._lccProgress > 10000 && !(priv && priv.state === "on")) {
+      const lastRestart = (this._miniRestart || (this._miniRestart = {}))[id] || 0;
+      if (el._lccOk && now - el._lccProgress > 20000 && now - lastRestart > 60000 && !(priv && priv.state === "on")) {
+        this._miniRestart[id] = now;
         this._dispose(el);
         delete this._minis[id];
       }
@@ -1200,7 +1202,7 @@ class LiveCameraCard extends HTMLElement {
       : "loading";
     viewer.classList.remove("playing", "loading", "stopped");
     viewer.classList.add(state);
-    viewer.classList.toggle("started", !!(active && this._everPlayed && this._playing));
+    viewer.classList.toggle("started", !!(active && this._everPlayed));
     root.querySelector(".pname").textContent = cam.name;
     const pbat = this._single ? this._batteryHtml(cam) : "";
     const pb = root.querySelector(".pbat");
