@@ -1,6 +1,4 @@
-<p align="center"><img src="docs/logo.png" alt="" width="96"></p>
-
-<h1 align="center">Live Camera Card</h1>
+# Live Camera Card
 
 Card per le dashboard di Home Assistant: **una telecamera live alla volta**,
 grande e con gli angoli arrotondati, e sotto la griglia delle altre. Tocchi una
