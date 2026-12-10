@@ -41,6 +41,15 @@ customElements.define("webrtc-camera", class extends HTMLElement {
     const id = this.c.entity.split(".")[1];
     window.OPENED.push(this.c.entity);
     if (window.DEAD.includes(id)) return;
+    // Like the real one: under `intersection` (default 0.75) of it on screen, the stream stops.
+    const th = this.c.intersection === 0 ? 0 : this.c.intersection || 0.75;
+    if (th && !this.io) {
+      this.io = new IntersectionObserver((es) => {
+        const v = this.querySelector("video");
+        if (v && es.some((e) => !e.isIntersecting)) v.pause();
+      }, { threshold: th });
+      this.io.observe(this);
+    }
     this.t = setTimeout(() => {
       const v = document.createElement("video");
       v.muted = true; v.autoplay = true; v.playsInline = true;

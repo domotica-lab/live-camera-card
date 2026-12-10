@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.1
+
+- **Il video non si blocca più con lo zoom:** WebRTC Camera chiude lo stream
+  quando meno del 75% del video è visibile, e con l'immagine ingrandita gran
+  parte del video sta fuori dal riquadro. Per questo, ingrandendo, il video si
+  fermava, e togliendo lo zoom ripartiva da capo con "Riconnessione…". Ora quel
+  controllo di WebRTC Camera è spento: la card ferma già da sola i video non
+  visibili.
+
 ## 1.4.0
 
 - **Solo il video, senza miniature:** nuova opzione `thumbnails: false`

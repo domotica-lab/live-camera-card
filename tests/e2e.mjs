@@ -95,6 +95,11 @@ check(
   Math.abs(zm.x - (100 - 100 * zm.z)) < 1 && Math.abs(zm.y - (60 - 60 * zm.z)) < 1,
   JSON.stringify(zm)
 );
+await sleep(400);
+check("zoomed video keeps playing", await card((c) => {
+  const v = c._video(c._player);
+  return !!v && !v.paused && c._zoom.z > 1.5;
+}));
 check(
   "WebRTC Camera's own zoom is off",
   await page.evaluate(() =>

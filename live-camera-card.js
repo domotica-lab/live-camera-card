@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.0";
+const VERSION = "1.4.1";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -1068,6 +1068,10 @@ class LiveCameraCard extends HTMLElement {
         // WebRTC Camera's own zoom would act together with the card's
         // (every gesture applied twice): the card's zoom is the only one.
         digital_ptz: false,
+        // WebRTC Camera closes the stream when under 75% of the video is on
+        // screen, and a zoomed picture is mostly outside its box: zooming
+        // made it reconnect. The card already stops hidden videos itself.
+        intersection: 0,
         style:
           "video {object-fit: cover; pointer-events: none;} video::-webkit-media-controls {display: none !important;}" +
           " .mode, .status, .controls, .header {display: none !important;}" +
@@ -1320,6 +1324,10 @@ class LiveCameraCard extends HTMLElement {
         // WebRTC Camera's own zoom would act together with the card's
         // (every gesture applied twice): the card's zoom is the only one.
         digital_ptz: false,
+        // WebRTC Camera closes the stream when under 75% of the video is on
+        // screen, and a zoomed picture is mostly outside its box: zooming
+        // made it reconnect. The card already stops hidden videos itself.
+        intersection: 0,
         // Hide WebRTC Camera's own UI: the card's toolbar is the only one.
         style:
           "video {object-fit: cover;} video::-webkit-media-controls {display: none !important;}" +
