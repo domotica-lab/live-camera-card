@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- README più semplice: senza logo, con un'unica immagine di esempio aggiornata
+  alle miniature nuove. La card non cambia.
+
 ## 1.0.1
 
 - **Miniature senza barra sotto:** nome, pallino e batteria stanno sopra
