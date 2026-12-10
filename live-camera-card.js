@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.6.2";
+const VERSION = "1.6.3";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -682,6 +682,9 @@ class LiveCameraCard extends HTMLElement {
           charging: c.charging || found.charging,
           motion: c.motion === false ? null : c.motion || found.motion,
           thumbEntity: c.thumbnail_entity || found.sub,
+          // Live thumbnails play the camera's own stream, so tapping one just
+          // moves that video up; a lighter stream only when set by hand.
+          liveEntity: c.thumbnail_entity || null,
           liveThumb: c.live_thumbnail === true ? true : c.live_thumbnail === false ? false : null,
           talk: c.talk === true,
           lastImage: found.lastImage,
@@ -1051,7 +1054,7 @@ class LiveCameraCard extends HTMLElement {
         if (!live || cam.entity === this._active || this._status(cam) === "na") continue;
         // Didn't start a moment ago: the snapshot for a minute, then try again.
         if (Date.now() - (this._miniFail[cam.entity] || 0) < 60000) continue;
-        const sub = cam.thumbEntity && this._state(cam.thumbEntity) ? cam.thumbEntity : cam.entity;
+        const sub = cam.liveEntity && this._state(cam.liveEntity) ? cam.liveEntity : cam.entity;
         want.set(cam.entity, sub);
       }
     }
@@ -1850,7 +1853,7 @@ class LiveCameraCard extends HTMLElement {
     const oldCam = oldId && this._cameras().find((c) => c.entity === oldId);
     const box = oldCam && this.shadowRoot.querySelector(`.tile[data-entity="${oldId}"] .mini`);
     const live = oldCam && (oldCam.liveThumb === null ? this._liveThumbs() : oldCam.liveThumb);
-    const ownStream = oldCam && !(oldCam.thumbEntity && this._state(oldCam.thumbEntity));
+    const ownStream = oldCam && !(oldCam.liveEntity && this._state(oldCam.liveEntity));
     if (old && box && live && ownStream && old.tagName === "WEBRTC-CAMERA") {
       const now = Date.now();
       Object.assign(old, { _lccOk: true, _lccStart: now, _lccProgress: now, _lccSource: oldId });

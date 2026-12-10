@@ -199,14 +199,22 @@ await page.goto(url + "?camera=tapo_hd_stream");
 await mount({ cameras: CAMS });
 check("?camera= is ignored", (await card((c) => c._active)) === "camera.portone");
 
-// Live thumbnails use the SD stream
+// Live thumbnails play the camera's own stream, even when an SD stream exists
 await page.goto(url);
 await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2000);
-check("live thumbnail uses the SD stream", (await page.evaluate(() => window.OPENED)).includes("camera.tapo_sd_stream"));
+{
+  const o = await page.evaluate(() => window.OPENED);
+  check("live thumbnail uses the camera's own stream", o.includes("camera.tapo_hd_stream") && !o.includes("camera.tapo_sd_stream"), o.join(","));
+}
+await page.evaluate(() => (window.OPENED = []));
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[2].click());
+await sleep(300);
+check("tapping a Tapo thumbnail: live at once, no new connection", await card((c) => c._active === "camera.tapo_hd_stream" &&
+  c.shadowRoot.querySelector(".tag").textContent === "Live") && (await page.evaluate(() => window.OPENED)).length === 0);
 
 // A live thumbnail that never starts goes back to the snapshot, without Safari's "?"
-await page.evaluate(() => (window.DEAD = ["tapo_sd_stream"]));
+await page.evaluate(() => (window.DEAD = ["tapo_hd_stream"]));
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2500);
 check("a live thumbnail that hasn't started stays invisible", await card((c) => {
   const el = c._minis["camera.tapo_hd_stream"];
@@ -250,8 +258,9 @@ await page.reload();
 await mount({ cameras: CAMS, autoplay: false }, 300);
 check("last frames survive a reload", await card((c) => !!(c._frames["camera.portone"] && c._frames["camera.portone"].url.startsWith("data:image/jpeg"))));
 
-// Always-on cameras with live thumbnails: switching is instant
-await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 3500);
+// A lighter stream set by hand: it shows at once while the full one loads
+const SUBCAMS = [...CAMS.slice(0, 2), { entity: "camera.tapo_hd_stream", thumbnail_entity: "camera.tapo_sd_stream" }];
+await mount({ cameras: SUBCAMS, thumbnail_refresh: "live" }, 3500);
 await page.evaluate(() => (window.SLOW = { tapo_hd_stream: 3000 }));
 await card((c) => c.shadowRoot.querySelectorAll(".tile")[2].click());
 await sleep(400);

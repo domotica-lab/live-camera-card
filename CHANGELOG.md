@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.3
+
+- Miniature live: usano sempre lo stream della telecamera stessa, anche se il dispositivo ha uno stream SD (es. Tapo). Toccando una miniatura il video passa sopra all'istante senza "Collegamento…". Per usare uno stream più leggero indicalo a mano con `thumbnail_entity`.
+
 ## 1.6.2
 
 - **Tolta la gestione della privacy** (1.4.3, 1.4.4 e 1.6.1): la card non

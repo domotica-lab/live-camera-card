@@ -4,6 +4,7 @@ import json
 import os
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 
 B = os.environ["B"]
@@ -30,7 +31,12 @@ def call(path, data=None, token=None, form=False):
         return json.loads(text) if text else None
 
 
-steps = {s["step"]: s["done"] for s in call("/api/onboarding")}
+try:
+    steps = {s["step"]: s["done"] for s in call("/api/onboarding")}
+except urllib.error.HTTPError as e:  # 404 once onboarding is finished
+    if e.code != 404:
+        raise
+    steps = {"user": True}
 if not steps.get("user"):
     code = call("/api/onboarding/users", {
         "client_id": CID, "name": "Test", "username": "test",

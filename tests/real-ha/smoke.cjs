@@ -9,7 +9,14 @@ const B = "http://127.0.0.1:8123";
 fs.copyFileSync(path.join(__dirname, "../../live-camera-card.js"), path.join(WORK, "config/www/live-camera-card.js"));
 const tok = JSON.parse(fs.readFileSync(path.join(WORK, "tokens.json")));
 const streams = async () => (await (await fetch("http://127.0.0.1:1984/api/streams")).json());
-const consumers = async () => Object.entries(await streams()).filter(([k]) => k.startsWith("camera.")).reduce((a, [, v]) => a + (v.consumers || []).length, 0);
+// Browser connections: go2rtc lists one under both "camera.x" and "x", and
+// Home Assistant's own snapshots (ffmpeg, "Lavf") are not the card's.
+const consumers = async () => {
+  const seen = new Set();
+  for (const v of Object.values(await streams()))
+    for (const c of v.consumers || []) if (!/^Lavf/.test(c.user_agent || "")) seen.add(c.remote_addr || c.id);
+  return seen.size;
+};
 
 let failed = 0;
 const check = (name, ok, detail = "") => {
@@ -51,6 +58,8 @@ const check = (name, ok, detail = "") => {
   };
   const live = (c) => c.shadowRoot.querySelector(".tag").textContent === "Live" && c.shadowRoot.querySelector(".viewer").classList.contains("started");
 
+  // A previous run's connections linger in go2rtc for a few seconds.
+  for (let i = 0; i < 60 && (await consumers()) > 0; i++) await new Promise((r) => setTimeout(r, 500));
   await page.goto(B + "/lovelace/cam");
   await page.waitForFunction(() => !!window.findCard(), null, { timeout: 30000 });
   const t = await waitFor(live, 15000);

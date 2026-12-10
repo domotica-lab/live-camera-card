@@ -119,7 +119,7 @@ angolo, LIVE va sopra.
 | `controls` | Entità come pulsanti sul video: `light`, `switch`, `siren`, `input_boolean` (accendi/spegni), `button` (premi), `script`, `scene`, `lock`. Ogni voce può avere `icon` e `name`. |
 | `ptz` | Pulsanti `button.*` per `left`, `right`, `up`, `down`. Se manca, li cerca sul dispositivo (`…_move_left`, `…_ptz_up`, …); `false` li nasconde. |
 | `battery`, `connected`, `charging`, `motion` | Sensori da usare se non vanno bene quelli trovati sul dispositivo. `motion: false` spegne l'evidenziazione. |
-| `thumbnail_entity` | Stream più leggero per la miniatura (es. `camera.tapo_c410_sd_stream`). Se manca usa lo stream SD del dispositivo, se c'è. |
+| `thumbnail_entity` | Stream più leggero per la miniatura (es. `camera.tapo_c410_sd_stream`). Con `thumbnail_refresh: live` di solito è meglio lasciarlo vuoto: la miniatura usa lo stesso stream del video grande e toccandola il video passa sopra all'istante, senza riconnettere. |
 | `live_thumbnail` | `true` / `false`: miniatura live o foto solo per questa telecamera, qualunque sia `thumbnail_refresh`. |
 | `talk` | `true`: pulsante 🎤 per parlare alla telecamera. Serve WebRTC Camera con una sorgente go2rtc che supporti l'audio di ritorno (es. Tapo) e la pagina in HTTPS. |
 
