@@ -1,0 +1,46 @@
+homeassistant:
+  name: Test
+  time_zone: Europe/Rome
+  country: IT
+  language: it
+  unit_system: metric
+frontend:
+config:
+http:
+api:
+onboarding:
+auth:
+websocket_api:
+ffmpeg:
+lovelace:
+  mode: yaml
+  resources:
+    - url: /local/live-camera-card.js
+      type: module
+    - url: /webrtc/webrtc-camera.js
+      type: module
+camera:
+  - platform: ffmpeg
+    name: Ingresso
+    input: rtsp://127.0.0.1:8554/ingresso
+  - platform: ffmpeg
+    name: Cucina
+    input: rtsp://127.0.0.1:8554/cucina
+  - platform: ffmpeg
+    name: Soggiorno
+    input: rtsp://127.0.0.1:8554/soggiorno
+input_number:
+  ingresso_battery:
+    min: 0
+    max: 100
+    initial: 100
+template:
+  - sensor:
+      - name: Ingresso battery
+        unique_id: ingresso_battery
+        device_class: battery
+        unit_of_measurement: "%"
+        state: "{{ states('input_number.ingresso_battery') }}"
+input_boolean:
+  cucina_light:
+    name: Cucina luce

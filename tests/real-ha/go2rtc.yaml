@@ -1,0 +1,15 @@
+api:
+  listen: "127.0.0.1:1984"
+rtsp:
+  listen: "127.0.0.1:8554"
+webrtc:
+  listen: ":8555"
+  candidates:
+    - 127.0.0.1:8555
+streams:
+  ingresso:
+    - "exec:ffmpeg -hide_banner -re -f lavfi -i testsrc2=size=1280x720:rate=15 -f lavfi -i sine=frequency=440:sample_rate=48000 -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -g 30 -c:a libopus -f rtsp {output}"
+  cucina:
+    - "exec:ffmpeg -hide_banner -re -f lavfi -i testsrc=size=1280x720:rate=15 -c:v libx264 -preset ultrafast -tune zerolatency -pix_fmt yuv420p -g 30 -f rtsp {output}"
+  soggiorno:
+    - "exec:ffmpeg -hide_banner -re -loop 1 -framerate 15 -i STILL -c:v libx264 -preset ultrafast -tune stillimage -pix_fmt yuv420p -g 30 -f rtsp {output}"

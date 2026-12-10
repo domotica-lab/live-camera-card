@@ -1,0 +1,15 @@
+title: Test
+views:
+  - title: Telecamere
+    path: cam
+    cards:
+      - type: custom:live-camera-card
+        thumbnail_refresh: live
+        live_position: bottom-center
+        cameras:
+          - entity: camera.ingresso
+            battery: sensor.ingresso_battery
+          - entity: camera.cucina
+            controls:
+              - input_boolean.cucina_light
+          - entity: camera.soggiorno
