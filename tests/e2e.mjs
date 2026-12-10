@@ -233,6 +233,20 @@ for (const [priv, expectReopen] of [["on", false], ["off", true]]) {
     `tag=${await card((c) => c.shadowRoot.querySelector(".tag").textContent)}`);
 }
 
+// A live thumbnail that froze after playing is opened again, its last frame kept
+await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2500);
+await sleep(1500);
+await card((c) => {
+  const v = c._video(c._minis["camera.giardino"]);
+  Object.defineProperty(v, "currentTime", { get: () => 1, configurable: true });
+});
+const firstMini = await card((c) => c._minis["camera.giardino"]._lccStart);
+await page.evaluate(() => (window.OPENED = []));
+await sleep(12000);
+check("frozen live thumbnail is reopened", (await page.evaluate(() => window.OPENED)).includes("camera.giardino") &&
+  (await card((c) => !!c._minis["camera.giardino"] && c._minis["camera.giardino"]._lccStart)) !== firstMini);
+check("last frame of a live thumbnail kept", await card((c) => !!c._frames["camera.giardino"]));
+
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnails: false, thumbnail_refresh: "live" }, 1500);

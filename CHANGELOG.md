@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.4
+
+- **Miniature live che si bloccavano:** una miniatura partita e poi ferma
+  (Wi-Fi, il telefono che la mette in pausa…) restava bloccata per sempre. Ora,
+  se non va avanti per 10 secondi, la card la riapre da sola (non con la
+  privacy accesa, dove l'immagine ferma è normale).
+- **Niente più miniature grigie a caso:** la card tiene l'ultimo fotogramma di
+  ogni miniatura live; se il video si ferma e la foto di Home Assistant non
+  arriva (per esempio con la privacy accesa), la miniatura mostra
+  quell'ultimo fotogramma invece del riquadro grigio.
+- **Privacy:** una miniatura senza immagine di una telecamera in privacy
+  mostra l'occhio barrato invece della telecamera.
+- **Tolta la rotellina di caricamento** sul video: l'etichetta "Collegamento…"
+  basta.
+
 ## 1.4.3
 
 - **Niente più "Riconnessione…" continua con la privacy attiva:** con la

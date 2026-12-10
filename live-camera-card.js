@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.3";
+const VERSION = "1.4.4";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -224,12 +224,6 @@ const STYLE = `
     display: flex; align-items: center; justify-content: center;
     pointer-events: none;
   }
-  .spinner {
-    width: 30px; height: 30px; border-radius: 50%;
-    border: 3px solid rgba(255, 255, 255, 0.28); border-top-color: #fff;
-    animation: spin 0.9s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
   .retry {
     width: 52px; height: 52px; border-radius: 50%; pointer-events: auto; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
@@ -426,7 +420,7 @@ const STYLE = `
   :host([dense]) .tbat { font-size: 10.5px; }
   .message { padding: 4px; color: var(--secondary-text-color); }
   @media (prefers-reduced-motion: reduce) {
-    .tag.live::before, .spinner, .tile.motion .thumb::after { animation: none; }
+    .tag.live::before, .tile.motion .thumb::after { animation: none; }
     .viewer.zoom-anim .player, .viewer.zoom-anim .still { transition: none; }
   }
 `;
@@ -951,6 +945,13 @@ class LiveCameraCard extends HTMLElement {
         tile.querySelector(".placeholder").hidden = true;
       });
       img.addEventListener("error", () => {
+        // No snapshot: the last frame seen of this camera, if any.
+        const frame = this._frames[cam.entity];
+        if (frame && img.src !== frame.url) {
+          img.dataset.src = frame.url;
+          img.src = frame.url;
+          return;
+        }
         img.hidden = true;
         tile.querySelector(".placeholder").hidden = false;
       });
@@ -1015,6 +1016,11 @@ class LiveCameraCard extends HTMLElement {
       dot.hidden = active || (!this._state(cam.connected) && status !== "na");
       dot.title = this._t(status === "on" ? "awake" : status === "off" ? "asleep" : "unavailable");
       tile.querySelector(".tbat").innerHTML = this._batteryHtml(cam);
+      // No picture because of privacy mode: say so, instead of a blank camera.
+      const priv = this._state(cam.privacy);
+      const ph = tile.querySelector(".placeholder ha-icon");
+      const icon = priv && priv.state === "on" ? "mdi:eye-off" : "mdi:cctv";
+      if (ph.getAttribute("icon") !== icon) ph.setAttribute("icon", icon);
       const url = this._thumbUrl(cam);
       const img = tile.querySelector("img");
       if (url && img.dataset.src !== url) {
@@ -1081,10 +1087,27 @@ class LiveCameraCard extends HTMLElement {
       if (v) {
         const poster = v.getAttribute("poster");
         if (poster && poster.startsWith("data:image/png")) v.setAttribute("poster", BLANK);
-        if (v.readyState >= 2 && !v.paused) el._lccOk = true;
+        const playing = v.readyState >= 2 && !v.paused;
+        if (playing && v.currentTime !== el._lccTime) {
+          el._lccTime = v.currentTime;
+          el._lccProgress = now;
+          el._lccOk = true;
+        }
+        // The last frame stays under the video: what the tile shows if the
+        // live thumbnail stops, instead of an empty tile.
+        if (playing && this._grabFrame(v, id, 10000)) this._update();
       }
       if (!el._lccOk && now - el._lccStart > 15000) {
         this._miniFail[id] = now;
+        this._dispose(el);
+        delete this._minis[id];
+        this._update();
+        continue;
+      }
+      // Started, then froze (Wi-Fi hiccup, the phone paused it…): open it again.
+      const cam = this._cameras().find((c) => c.entity === id);
+      const priv = cam && this._state(cam.privacy);
+      if (el._lccOk && now - el._lccProgress > 10000 && !(priv && priv.state === "on")) {
         this._dispose(el);
         delete this._minis[id];
       }
@@ -1218,9 +1241,8 @@ class LiveCameraCard extends HTMLElement {
     if (center.dataset.state !== state) {
       center.dataset.state = state;
       center.innerHTML =
-        state === "loading"
-          ? `<div class="spinner"></div>`
-          : state === "stopped"
+        // Loading: the tag already says "Connecting…", no spinner on the picture.
+        state === "stopped"
           ? `<div class="retry glass" title="${this._t("play")}"><ha-icon icon="mdi:play"></ha-icon></div>`
           : "";
     }
@@ -1468,18 +1490,17 @@ class LiveCameraCard extends HTMLElement {
         this._stalled = stalled;
         this._update();
       }
-      if (playing && this._grabFrame(v)) this._update();
+      if (playing && this._grabFrame(v, this._active, 2500)) this._update();
       setTimeout(check, playing ? 1000 : 300);
     };
     check();
   }
 
   /** Keep the playing camera's thumbnail live: a small frame of the video. */
-  _grabFrame(v) {
-    const entity = this._active;
+  _grabFrame(v, entity, gap) {
     if (!entity || !v.videoWidth) return false;
     const last = this._frames[entity];
-    if (last && Date.now() - last.t < 2500) return false;
+    if (last && Date.now() - last.t < gap) return false;
     try {
       const w = 480;
       const h = Math.round((w * v.videoHeight) / v.videoWidth);
@@ -1487,7 +1508,9 @@ class LiveCameraCard extends HTMLElement {
       c.width = w;
       c.height = h;
       c.getContext("2d").drawImage(v, 0, 0, w, h);
-      this._frames[entity] = { url: c.toDataURL("image/jpeg", 0.75), t: Date.now() };
+      const url = c.toDataURL("image/jpeg", 0.75);
+      if (url.length < 100) return false; // "data:," — nothing drawn
+      this._frames[entity] = { url, t: Date.now() };
       return true;
     } catch (e) {
       return false; // e.g. a cross-origin stream: keep the snapshot
