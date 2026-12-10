@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1
+
+- **Miniature senza barra sotto:** nome, pallino e batteria stanno sopra
+  l'immagine, in bianco su una sfumatura scura, come sul video grande. Niente
+  più fascia colorata dal tema e percentuale sempre leggibile.
+- La telecamera in onda ha un bordo del colore principale del tema; le altre
+  sono appena più scure e si illuminano al passaggio del mouse.
+
 ## 1.0.0
 
 Prima versione come card a sé, separata da Neolink Local.
