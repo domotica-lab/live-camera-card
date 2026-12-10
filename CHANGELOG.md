@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.1.0
+
+### Novità
+
+- **Movimento:** la miniatura si illumina di arancione quando la telecamera
+  rileva movimento (sensore trovato sul dispositivo o `motion:`). Con
+  `motion_switch: true` la card passa da sola a quella telecamera.
+- **Miniature più leggere:** le miniature live e le foto usano lo stream SD
+  del dispositivo, se c'è (`thumbnail_entity` per sceglierlo).
+- **Live per singola telecamera:** `live_thumbnail: true/false` per
+  telecamera, ad esempio live per le Tapo e foto per quelle a batteria.
+- **In carica:** fulmine accanto alla batteria.
+- **Gesti:** scorri sul video per cambiare telecamera, pizzica o tocca due
+  volte per ingrandire, tieni premuta una miniatura per i dettagli.
+- **Foto:** pulsante che salva il fotogramma attuale (`snapshot: false` per
+  nasconderlo).
+- **Parla:** pulsante 🎤 con `talk: true` (WebRTC Camera, audio
+  bidirezionale).
+- **Audio ricordato:** la scelta muto o audio resta alla riapertura.
+- Nell'editor visuale ci sono tutte le nuove opzioni.
+
+### Correzioni
+
+- La miniatura di una telecamera appena guardata non resta più ferma su quel
+  fotogramma: torna alle foto aggiornate.
+- Se il video si blocca appare "Riconnessione…" e la card lo riapre da sola;
+  se una telecamera non risponde entro 30 s appare "Non raggiungibile" con il
+  tasto riprova.
+- All'apertura salta le telecamere non disponibili.
+- Molto più leggera sul telefono: reagisce solo ai cambi delle proprie
+  entità e non scorre più tutto il registro a ogni aggiornamento; ferma gli
+  aggiornamenti quando il popup è chiuso.
+- Una telecamera che diventa quella grande non apre più per un attimo anche
+  il proprio video in miniatura.
+- Pulsanti più piccoli sui video stretti, così non coprono LIVE e nome.
+- Etichette per i lettori di schermo su miniature e pulsanti.
+
 ## 1.0.7
 
 - **Miniature dentro la card:** la fila delle miniature è larga esattamente

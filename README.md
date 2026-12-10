@@ -17,8 +17,15 @@ batteria delle telecamere a batteria) porta un solo video alla volta.
   dispositivo.
 - **LIVE e nome dove vuoi**, per non coprire la data stampata dalla
   telecamera: anche diversi per ogni telecamera.
-- **Batteria e collegamento** sotto ogni miniatura, trovati da soli sul
-  dispositivo.
+- **Batteria, ricarica e collegamento** su ogni miniatura, trovati da soli sul
+  dispositivo. La miniatura si illumina quando la telecamera rileva movimento.
+- **Gesti**: scorri sul video per cambiare telecamera, pizzica o tocca due
+  volte per ingrandire, tieni premuta una miniatura per i dettagli di Home
+  Assistant.
+- **Foto e parla**: salva una foto del video; con WebRTC puoi parlare alle
+  telecamere con audio bidirezionale.
+- **Si riprende da sola**: se il video si blocca lo riapre; se una telecamera
+  non risponde lo dice, invece di caricare all'infinito.
 - **Editor visuale** completo, con una sezione per ogni telecamera: ogni
   opzione qui sotto si imposta anche senza YAML.
 - Funziona con qualsiasi telecamera di Home Assistant (Reolink, Tapo,
@@ -77,7 +84,10 @@ name_position: bottom-left
 | `name_position` | `bottom-left` | Dove sta il nome. |
 | `columns` | automatico | Miniature per riga, da 1 a 4. Automatico: fino a 3 in fila, poi 2 per riga. |
 | `thumbnail_refresh` | `30` | Secondi tra un'istantanea e l'altra delle telecamere ferme; `0` = solo all'apertura. Quella in onda segue il video. `live` = video senza audio in tutte le miniature (adatto a telecamere sempre accese; quelle a batteria restano sveglie). |
-| `muted` | `true` | Audio spento all'avvio. |
+| `muted` | `true` | Audio spento all'avvio. Se cambi l'audio dal pulsante, la scelta viene ricordata su quel dispositivo. |
+| `motion_switch` | `false` | Passa da sola alla telecamera che rileva movimento (non se ne hai appena scelta una tu). |
+| `snapshot` | `true` | Pulsante che salva una foto del video. |
+| `connect_timeout` | `30` | Secondi di attesa prima di dire "Non raggiungibile". |
 | `player` | `auto` | `auto` (WebRTC Camera se installata), `webrtc`, `native`. |
 | `mode` | `webrtc,mse` | Protocolli di WebRTC Camera, provati in ordine. |
 
@@ -94,7 +104,19 @@ angolo, LIVE va sopra.
 | `live_position`, `name_position` | Come sopra, solo per questa telecamera. |
 | `controls` | Entità come pulsanti sul video: `light`, `switch`, `siren`, `input_boolean` (accendi/spegni), `button` (premi), `script`, `scene`, `lock`. Ogni voce può avere `icon` e `name`. |
 | `ptz` | Pulsanti `button.*` per `left`, `right`, `up`, `down`. Se manca, li cerca sul dispositivo (`…_move_left`, `…_ptz_up`, …); `false` li nasconde. |
-| `battery`, `connected`, `charging` | Sensori da usare se non vanno bene quelli trovati sul dispositivo. |
+| `battery`, `connected`, `charging`, `motion` | Sensori da usare se non vanno bene quelli trovati sul dispositivo. `motion: false` spegne l'evidenziazione. |
+| `thumbnail_entity` | Stream più leggero per la miniatura (es. `camera.tapo_c410_sd_stream`). Se manca usa lo stream SD del dispositivo, se c'è. |
+| `live_thumbnail` | `true` / `false`: miniatura live o foto solo per questa telecamera, qualunque sia `thumbnail_refresh`. |
+| `talk` | `true`: pulsante 🎤 per parlare alla telecamera. Serve WebRTC Camera con una sorgente go2rtc che supporti l'audio di ritorno (es. Tapo) e la pagina in HTTPS. |
+
+### Gesti
+
+| Gesto | Cosa fa |
+|---|---|
+| Scorri a sinistra / destra sul video | Telecamera successiva / precedente |
+| Doppio tocco sul video | Ingrandisce lì; di nuovo per tornare indietro |
+| Pizzica | Ingrandisce fino a 4×; con un dito sposti l'immagine |
+| Tieni premuta una miniatura | Apre i dettagli di Home Assistant (storico, impostazioni) |
 
 ## Da Neolink Local
 
