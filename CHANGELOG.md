@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.3
+
+- **Niente più "Riconnessione…" continua con la privacy attiva:** con la
+  privacy accesa le Tapo mandano una sola immagine ferma ("Privacy Mode is
+  on"). La card scambiava il video fermo per uno stream bloccato e lo riapriva
+  ogni 8 secondi, mostrando "Riconnessione…". Ora riconosce l'interruttore
+  privacy della telecamera (trovato da solo sul dispositivo) e, finché è
+  acceso, un'immagine ferma è normale.
+- **Pallino di stato solo dove serve:** compare solo sulle telecamere che
+  possono addormentarsi (con un sensore di collegamento, come quelle a
+  batteria) o che non sono raggiungibili. Non c'è più sulle telecamere sempre
+  accese, né su quella in onda (lo dice già il bordo).
+
 ## 1.4.2
 
 - **Niente più "?" sulle miniature live:** il "?" è l'icona di Safari/iOS per

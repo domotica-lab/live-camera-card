@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.4.2";
+const VERSION = "1.4.3";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -347,11 +347,6 @@ const STYLE = `
   .dot.on, .dot.na { border: none; }
   .dot.on { background: #4ade80; box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.25); }
   .dot.na { background: #ff5a52; }
-  /* The camera on screen: a red live dot, like the LIVE tag. */
-  .tile.active .dot {
-    border: none; background: var(--lcc-live); box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.3);
-    animation: blink 2s ease-in-out infinite;
-  }
 
   /* Exactly as wide as the live view: nothing sticks out of the card. */
   .strip {
@@ -431,7 +426,7 @@ const STYLE = `
   :host([dense]) .tbat { font-size: 10.5px; }
   .message { padding: 4px; color: var(--secondary-text-color); }
   @media (prefers-reduced-motion: reduce) {
-    .tag.live::before, .tile.active .dot, .spinner, .tile.motion .thumb::after { animation: none; }
+    .tag.live::before, .spinner, .tile.motion .thumb::after { animation: none; }
     .viewer.zoom-anim .player, .viewer.zoom-anim .still { transition: none; }
   }
 `;
@@ -680,6 +675,7 @@ class LiveCameraCard extends HTMLElement {
           liveThumb: c.live_thumbnail === true ? true : c.live_thumbnail === false ? false : null,
           talk: c.talk === true,
           lastImage: found.lastImage,
+          privacy: found.privacy,
           controls: (c.controls || [])
             .map((x) => (typeof x === "string" ? { entity: x } : { ...x }))
             .filter((x) => x.entity),
@@ -719,6 +715,7 @@ class LiveCameraCard extends HTMLElement {
       else if (id.startsWith("binary_sensor.") && !out.connected && dc === "connectivity") out.connected = id;
       else if (id.startsWith("sensor.") && e.translation_key === "last_image") out.lastImage = id;
       else if (id.startsWith("binary_sensor.") && dc === "motion") out.motion = id;
+      else if (id.startsWith("switch.") && /(_|^)privacy(_|$)/.test(id.split(".")[1])) out.privacy = id; // e.g. Tapo
       else if (id.startsWith("binary_sensor.") && !out.motion && /(_|^)(motion|person|movimento)(_|$)/.test(id.split(".")[1]))
         out.motion = id;
       else if (id.startsWith("camera.") && id !== entityId && /(_|^)(sd|sub|substream|fluent|low|minor)(_|$)/.test(id.split(".")[1]))
@@ -991,7 +988,7 @@ class LiveCameraCard extends HTMLElement {
     // Entities whose changes matter (see _relevantChanged).
     const watch = new Set();
     for (const cam of cams) {
-      for (const id of [cam.entity, cam.battery, cam.connected, cam.charging, cam.motion, cam.lastImage, cam.thumbEntity])
+      for (const id of [cam.entity, cam.battery, cam.connected, cam.charging, cam.motion, cam.lastImage, cam.thumbEntity, cam.privacy])
         if (id) watch.add(id);
       for (const c of cam.controls) watch.add(c.entity);
       for (const id of Object.values(cam.ptz || {})) if (id) watch.add(id);
@@ -1012,6 +1009,10 @@ class LiveCameraCard extends HTMLElement {
       tile.querySelector(".name").textContent = cam.name;
       const dot = tile.querySelector(".dot");
       dot.className = `dot ${status}`;
+      // Only where it says something: cameras that can sleep (a connection
+      // sensor, e.g. battery cameras) or that are offline. Not on the camera on
+      // screen: its ring already says so.
+      dot.hidden = active || (!this._state(cam.connected) && status !== "na");
       dot.title = this._t(status === "on" ? "awake" : status === "off" ? "asleep" : "unavailable");
       tile.querySelector(".tbat").innerHTML = this._batteryHtml(cam);
       const url = this._thumbUrl(cam);
@@ -1430,6 +1431,11 @@ class LiveCameraCard extends HTMLElement {
           }
         }
       }
+      // Privacy mode: the camera sends a still "Privacy Mode is on" picture,
+      // so a picture that doesn't move is expected, not a frozen stream.
+      const cam = this._cameras().find((c) => c.entity === this._active);
+      const priv = cam && this._state(cam.privacy);
+      if (priv && priv.state === "on" && playing) this._lastProgress = now;
       const idle = now - this._lastProgress;
       if (this._everPlayed && idle > 8000) {
         // Frozen picture: reopen the same camera.

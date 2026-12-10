@@ -45,6 +45,13 @@ const box = await card((c) => {
   return { hl: h.left, hr: h.right, sl: s.left, sr: s.right };
 });
 check("thumbnails stay inside the card", box.sl >= box.hl - 0.5 && box.sr <= box.hr + 0.5, JSON.stringify(box));
+check(
+  "status dot only on sleeping-capable cameras, not on the one on screen",
+  await card((c) => {
+    const d = [...c.shadowRoot.querySelectorAll(".tile .dot")].map((x) => x.hidden);
+    return d[0] === true && d[1] === false && d[2] === true; // portone on screen, giardino battery, tapo wired
+  })
+);
 check("charging bolt on the battery", await card((c) => c.shadowRoot.querySelector(".tbat").innerHTML.includes("lightning")));
 
 // Switching: one stream at a time
@@ -210,6 +217,21 @@ check("placeholder swapped for a plain one", await card((c) => {
 await sleep(14500);
 check("stuck live thumbnail falls back to the snapshot", await card((c) => !c._minis["camera.tapo_hd_stream"] && !!c._minis["camera.giardino"]));
 await page.evaluate(() => (window.DEAD = []));
+
+// Privacy mode: a still picture is not a frozen stream
+for (const [priv, expectReopen] of [["on", false], ["off", true]]) {
+  await page.evaluate((p) => window.setState("switch.tapo_privacy", p), priv);
+  await mount({ cameras: CAMS, autoplay: "camera.tapo_hd_stream" }, 1500);
+  await card((c) => {
+    const v = c._video(c._player);
+    Object.defineProperty(v, "currentTime", { get: () => 1, configurable: true });
+  });
+  await page.evaluate(() => (window.OPENED = []));
+  await sleep(10000);
+  const reopened = (await page.evaluate(() => window.OPENED)).includes("camera.tapo_hd_stream");
+  check(`privacy ${priv}: still picture ${expectReopen ? "reopens" : "keeps playing"}`, reopened === expectReopen,
+    `tag=${await card((c) => c.shadowRoot.querySelector(".tag").textContent)}`);
+}
 
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
