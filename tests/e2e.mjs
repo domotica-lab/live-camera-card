@@ -91,6 +91,20 @@ await page.mouse.move(vb.x + 100, vb.y + 60);
 await page.mouse.wheel(0, -400);
 await sleep(100);
 check("wheel zooms in", (await card((c) => c._zoom.z)) > 1.2);
+const zm = await card((c) => c._zoom);
+check(
+  "wheel keeps the point under the mouse",
+  Math.abs(zm.x - (100 - 100 * zm.z)) < 1 && Math.abs(zm.y - (60 - 60 * zm.z)) < 1,
+  JSON.stringify(zm)
+);
+check(
+  "WebRTC Camera's own zoom is off",
+  await page.evaluate(() =>
+    [...document.querySelector("live-camera-card").shadowRoot.querySelectorAll("webrtc-camera")].every(
+      (el) => el.c && el.c.digital_ptz === false
+    )
+  )
+);
 await page.mouse.wheel(0, 3000);
 await sleep(100);
 check("wheel zooms back out", (await card((c) => c._zoom.z)) === 1);

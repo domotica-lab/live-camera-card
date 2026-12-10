@@ -54,7 +54,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -1104,6 +1104,9 @@ class LiveCameraCard extends HTMLElement {
         muted: true,
         ui: false,
         background: false,
+        // WebRTC Camera's own zoom would act together with the card's
+        // (every gesture applied twice): the card's zoom is the only one.
+        digital_ptz: false,
         style:
           "video {object-fit: cover; pointer-events: none;} video::-webkit-media-controls {display: none !important;}" +
           " .mode, .status, .controls, .header {display: none !important;}" +
@@ -1477,6 +1480,9 @@ class LiveCameraCard extends HTMLElement {
         muted: this._muted,
         ui: false,
         background: false,
+        // WebRTC Camera's own zoom would act together with the card's
+        // (every gesture applied twice): the card's zoom is the only one.
+        digital_ptz: false,
         // Hide WebRTC Camera's own UI: the card's toolbar is the only one.
         style:
           "video {object-fit: cover;} video::-webkit-media-controls {display: none !important;}" +
@@ -1669,7 +1675,9 @@ class LiveCameraCard extends HTMLElement {
       "wheel",
       (e) => {
         if (onControl(e)) return;
-        const z = Math.min(4, Math.max(1, this._zoom.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))));
+        // deltaY in pixels (Chrome, Safari), lines (Firefox) or pages.
+        const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+        const z = Math.min(4, Math.max(1, this._zoom.z * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015))));
         if (z === this._zoom.z) return; // fully out: let the page scroll
         e.preventDefault();
         const p = local(e.clientX, e.clientY);
@@ -1681,6 +1689,7 @@ class LiveCameraCard extends HTMLElement {
 
     // Two fingers: pinch. Touch events, so the browser can't turn it into a scroll.
     let pinch = null;
+    let start = null; // one finger / mouse: where the drag started
     const two = (t) => {
       const a = local(t[0].clientX, t[0].clientY);
       const b = local(t[1].clientX, t[1].clientY);
@@ -1716,13 +1725,18 @@ class LiveCameraCard extends HTMLElement {
         pinch = null;
         this._ignoreTap = Date.now();
         if (this._zoom.z < 1.05) this._resetZoom(true);
+        // The finger still down goes on moving the picture from here, no jump.
+        if (e.touches.length === 1) {
+          const p = local(e.touches[0].clientX, e.touches[0].clientY);
+          // t: 0, so lifting it is never taken for a tap; id: null, any finger ends it.
+          start = { ...p, t: 0, zx: this._zoom.x, zy: this._zoom.y, id: null };
+        }
       }
     };
     viewer.addEventListener("touchend", touchEnd);
     viewer.addEventListener("touchcancel", touchEnd);
 
     // One finger or the mouse: drag to move when zoomed in, double tap to zoom.
-    let start = null;
     let lastTap = 0;
     viewer.addEventListener("pointerdown", (e) => {
       if (onControl(e) || !e.isPrimary) return;
@@ -1730,12 +1744,12 @@ class LiveCameraCard extends HTMLElement {
       start = { ...p, t: Date.now(), zx: this._zoom.x, zy: this._zoom.y, id: e.pointerId };
     });
     viewer.addEventListener("pointermove", (e) => {
-      if (!start || e.pointerId !== start.id || pinch || this._zoom.z <= 1) return;
+      if (!start || pinch || this._zoom.z <= 1) return;
       const p = local(e.clientX, e.clientY);
       this._setZoom(this._zoom.z, start.zx + p.x - start.x, start.zy + p.y - start.y, false);
     });
     const end = (e) => {
-      if (!start || e.pointerId !== start.id) return;
+      if (!start || (start.id !== null && e.pointerId !== start.id)) return;
       const p = local(e.clientX, e.clientY);
       const s0 = start;
       start = null;

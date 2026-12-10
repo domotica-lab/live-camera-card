@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1
+
+- **Zoom e spostamento precisi:** WebRTC Camera ha un suo zoom digitale
+  attivo di default, che agiva insieme a quello della card, e ogni gesto
+  veniva applicato due volte. Ora è spento e resta solo quello della card:
+  il punto sotto il mouse o le dita resta fermo.
+- Passando dal pizzico a un dito solo l'immagine non salta più.
+- Rotella su Firefox: zoom alla stessa velocità degli altri browser.
+
 ## 1.2.0
 
 ### Novità
