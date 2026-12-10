@@ -148,9 +148,40 @@ check("dragging sideways does not change camera", (await card((c) => c._active))
   await tctx.close();
 }
 
+// Back from another app while Home Assistant is still reconnecting
+await mount({ cameras: CAMS });
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
+await sleep(1200);
+await page.evaluate(() => window.setHidden(true));
+check("hidden page stops the video", (await card((c) => c._active)) === null);
+await page.evaluate(() => {
+  window.connection.connected = false;
+  window.OPENED = [];
+  window.setHidden(false);
+});
+await sleep(500);
+check(
+  "waits for the connection",
+  (await page.evaluate(() => window.OPENED.length)) === 0 &&
+    (await card((c) => c.shadowRoot.querySelector(".tag").textContent)) === "Reconnecting…"
+);
+await page.evaluate(() => {
+  window.connection.connected = true;
+  window.connection.fire("ready");
+});
+await sleep(1200);
+check("then plays the same camera", (await card((c) => c._active)) === "camera.giardino" && (await card((c) => c._playing)));
+
+// A stuck first attempt is retried by itself
+await page.evaluate(() => (window.DEAD = ["portone"]));
+await mount({ cameras: CAMS, connect_timeout: 6 }, 800);
+await page.evaluate(() => (window.DEAD = []));
+await sleep(3500);
+check("retries a stuck stream", (await card((c) => c._playing)) === true);
+
 // Unreachable camera
 await page.evaluate(() => (window.DEAD = ["giardino"]));
-await mount({ cameras: CAMS, autoplay: "camera.giardino", connect_timeout: 2 }, 3500);
+await mount({ cameras: CAMS, autoplay: "camera.giardino", connect_timeout: 3 }, 4500);
 check("unreachable camera says so", (await card((c) => c.shadowRoot.querySelector(".tag").textContent)) === "Unreachable");
 await page.evaluate(() => (window.DEAD = []));
 

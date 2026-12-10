@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.3
+
+- **Niente più caricamento infinito al ritorno da un'altra app:** quando
+  tornavi su Home Assistant, la card riapriva subito il video mentre la
+  connessione con Home Assistant si stava ancora ricollegando, e la richiesta
+  restava appesa. Ora la card mostra "Riconnessione…", aspetta che Home
+  Assistant sia di nuovo collegato e poi riapre la stessa telecamera che stavi
+  guardando (prima ripartiva dalla prima).
+- **Tentativi automatici:** se il video non parte, la card riprova da sola fino
+  a 3 volte entro `connect_timeout`, prima di mostrare "Non raggiungibile".
+
 ## 1.2.2
 
 - **Il pop-up non si chiude più mentre zoomi:** spostando verso il basso

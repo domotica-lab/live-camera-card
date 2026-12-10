@@ -54,7 +54,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.2.2";
+const VERSION = "1.2.3";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -487,10 +487,14 @@ class LiveCameraCard extends HTMLElement {
     this._zoom = { z: 1, x: 0, y: 0 };
     this._onVisibility = () => {
       if (document.visibilityState === "hidden") {
+        // Back from another app: the same camera starts again.
+        if (this._active) this._resumeCam = this._active;
         if (!this._inPip()) this._stop();
-      } else this._autostart();
+      } else this._resume();
       this._syncMinis();
     };
+    // Mobile browsers may freeze the page without a visibility change.
+    this._onPageShow = () => this._resume();
     this._minis = {}; // entity -> live thumbnail player
   }
 
@@ -601,6 +605,8 @@ class LiveCameraCard extends HTMLElement {
       if (this._built) this._update();
     };
     document.addEventListener("fullscreenchange", this._onFullscreen);
+    window.addEventListener("pageshow", this._onPageShow);
+    document.addEventListener("resume", this._onPageShow);
     // A closed pop-up hides the card without removing it: stop when hidden,
     // start the first camera again when it is shown.
     this._io = new IntersectionObserver((entries) => {
@@ -626,6 +632,9 @@ class LiveCameraCard extends HTMLElement {
     window.removeEventListener("location-changed", this._onLocation);
     window.removeEventListener("popstate", this._onLocation);
     document.removeEventListener("fullscreenchange", this._onFullscreen);
+    window.removeEventListener("pageshow", this._onPageShow);
+    document.removeEventListener("resume", this._onPageShow);
+    this._unwaitConnection();
     if (this._io) this._io.disconnect();
     clearInterval(this._tick);
     this._visible = false;
@@ -633,9 +642,55 @@ class LiveCameraCard extends HTMLElement {
     this._syncMinis();
   }
 
+  /**
+   * The page is shown again (back from another app, phone unlocked). Home
+   * Assistant's connection may still be reconnecting: a stream asked for now
+   * would wait forever, so wait for the connection, then start the camera that
+   * was on screen.
+   */
+  _resume() {
+    if (!this._visible || document.visibilityState === "hidden") return;
+    const conn = this._hass && this._hass.connection;
+    if (conn && conn.connected === false) {
+      if (!this._connWait) {
+        this._connWait = () => {
+          this._unwaitConnection();
+          this._resume();
+        };
+        conn.addEventListener("ready", this._connWait);
+        this._connWaitOn = conn;
+      }
+      if (this._built) this._update();
+      return;
+    }
+    this._unwaitConnection();
+    // Already playing fine (e.g. a pageshow right after a visibility change).
+    if (this._active && this._playing && !this._stalled) return;
+    const cams = this._cameras();
+    const want = this._resumeCam && cams.find((c) => c.entity === this._resumeCam);
+    this._resumeCam = null;
+    if (this._active) this._play(this._active, true);
+    else if (want && this._config.autoplay !== false) this._play(want.entity);
+    else this._autostart();
+  }
+
+  _unwaitConnection() {
+    if (this._connWait && this._connWaitOn) {
+      try {
+        this._connWaitOn.removeEventListener("ready", this._connWait);
+      } catch (e) {
+        /* old connection object */
+      }
+    }
+    this._connWait = null;
+    this._connWaitOn = null;
+  }
+
   /** Start the opening camera (autoplay, else the first) if nothing plays. */
   _autostart() {
     if (!this._visible || this._active || document.visibilityState === "hidden") return;
+    const conn = this._hass && this._hass.connection;
+    if (conn && conn.connected === false) return this._resume(); // waits for it
     if (this._config.autoplay === false) return;
     const cam = this._previewCam(this._cameras());
     if (cam) this._play(cam.entity);
@@ -1195,9 +1250,18 @@ class LiveCameraCard extends HTMLElement {
     const root = this.shadowRoot;
     const active = cams.find((c) => c.entity === this._active);
     const cam =
-      active || cams.find((c) => c.entity === this._last) || this._previewCam(cams);
+      active ||
+      cams.find((c) => c.entity === this._resumeCam) ||
+      cams.find((c) => c.entity === this._last) ||
+      this._previewCam(cams);
     const viewer = root.querySelector(".viewer");
-    const state = !active ? "stopped" : this._playing && !this._stalled ? "playing" : "loading";
+    const state = !active
+      ? this._connWait
+        ? "loading"
+        : "stopped"
+      : this._playing && !this._stalled
+      ? "playing"
+      : "loading";
     viewer.className = `viewer ${state}`;
     root.querySelector(".pname").textContent = cam.name;
     const tag = root.querySelector(".tag");
@@ -1207,7 +1271,7 @@ class LiveCameraCard extends HTMLElement {
       state === "playing"
         ? this._t("live")
         : state === "loading"
-        ? this._t(this._reconnecting || this._stalled ? "reconnecting" : "loading")
+        ? this._t(this._reconnecting || this._stalled || this._connWait ? "reconnecting" : "loading")
         : this._t(
             status === "na" ? "unavailable" : this._failed === cam.entity ? "failed" : "stopped"
           );
@@ -1433,6 +1497,7 @@ class LiveCameraCard extends HTMLElement {
     if (this._active === entity && !keep) return;
     const talking = keep && this._talking;
     const reconnecting = keep;
+    if (!keep) this._attempts = 1;
     this._stop(true);
     this._active = entity;
     this._last = entity;
@@ -1541,7 +1606,10 @@ class LiveCameraCard extends HTMLElement {
         if (v.currentTime !== this._lastTime) {
           this._lastTime = v.currentTime;
           this._lastProgress = now;
-          if (playing) this._everPlayed = true;
+          if (playing) {
+            this._everPlayed = true;
+            this._attempts = 1;
+          }
         }
       }
       const idle = now - this._lastProgress;
@@ -1551,10 +1619,19 @@ class LiveCameraCard extends HTMLElement {
         return;
       }
       const limit = (Number(this._config.connect_timeout) || 30) * 1000;
-      if (!this._everPlayed && now - this._startedAt > limit) {
+      // Up to 3 attempts within connect_timeout: a stuck request (e.g. asked
+      // while Home Assistant was reconnecting) usually works the second time.
+      const attempt = Math.max(1000, limit / 3);
+      if (!this._everPlayed && now - this._startedAt > attempt && (this._attempts || 1) < 3) {
+        this._attempts = (this._attempts || 1) + 1;
+        this._play(this._active, true);
+        return;
+      }
+      if (!this._everPlayed && now - this._startedAt > attempt) {
         // Never started: say so, and offer to retry.
         const entity = this._active;
         this._stop();
+        this._attempts = 1;
         this._failed = entity;
         this._last = entity;
         this._update();

@@ -80,8 +80,24 @@ for (const d of ["left", "right", "up", "down"]) add(`button.tapo_move_${d}`, "u
 add("switch.tapo_privacy", "off", { friendly_name: "Privacy" }, t);
 
 window.CALLS = [];
+// Home Assistant's websocket connection: `connected`, and a "ready" event when it is back.
+const connection = {
+  connected: true,
+  listeners: {},
+  addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
+  removeEventListener(t, f) { this.listeners[t] = (this.listeners[t] || []).filter((x) => x !== f); },
+  fire(t) { for (const f of [...(this.listeners[t] || [])]) f(); },
+};
+window.connection = connection;
+// Pretend the app went to the background and came back.
+let hiddenPage = false;
+Object.defineProperty(document, "visibilityState", { get: () => (hiddenPage ? "hidden" : "visible") });
+window.setHidden = (h) => {
+  hiddenPage = h;
+  document.dispatchEvent(new Event("visibilitychange"));
+};
 function makeHass() {
-  return { language: "en", states: { ...states }, entities, callService };
+  return { language: "en", states: { ...states }, entities, callService, connection };
 }
 function callService(domain, service, data) {
   window.CALLS.push(`${domain}.${service}:${data.entity_id}${data.option ? "=" + data.option : ""}`);
