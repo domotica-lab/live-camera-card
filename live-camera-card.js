@@ -38,7 +38,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.0.4";
+const VERSION = "1.0.5";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -218,33 +218,35 @@ const STYLE = `
   .dot.on, .dot.na { border: none; }
   .dot.on { background: #4ade80; box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.25); }
   .dot.na { background: #ff5a52; }
+  /* The camera on screen: a red live dot, like the LIVE tag. */
+  .tile.active .dot {
+    border: none; background: #ff3b30; box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.3);
+    animation: blink 2s ease-in-out infinite;
+  }
 
+  /* Room for the selection ring outside the tiles, without moving them. */
   .strip {
     display: grid; grid-template-columns: repeat(var(--lcc-columns, 2), minmax(0, 1fr));
-    gap: 10px;
+    gap: 10px; padding: 4px; margin: -4px;
   }
   /* Same shape as the live view: the corner scales down with the tile. */
   .tile {
     all: unset; pointer-events: auto; cursor: pointer; min-width: 0; box-sizing: border-box;
-    position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden;
+    position: relative; display: block; aspect-ratio: 16 / 9;
     border-radius: max(6px, calc(var(--lcc-radius) * 1.3 / var(--lcc-columns, 2)));
-    background: #000;
-    -webkit-mask-image: -webkit-radial-gradient(white, black);
-    transition: transform 0.15s ease;
+    outline: 2px solid transparent; outline-offset: 2px;
+    transition: outline-color 0.2s ease, transform 0.15s ease;
   }
   .tile:active { transform: scale(0.97); }
-  .tile::after {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    box-shadow: inset 0 0 0 0 transparent; transition: box-shadow 0.2s ease;
+  /* Selected: a ring in the theme colour, set off from the picture by a gap. */
+  .tile.active { outline-color: var(--primary-color, #03a9f4); }
+  .tile:focus-visible { outline-color: var(--primary-text-color); }
+  .thumb {
+    position: absolute; inset: 0; overflow: hidden; border-radius: inherit;
+    background: var(--secondary-background-color);
+    -webkit-mask-image: -webkit-radial-gradient(white, black);
   }
-  .tile.active::after { box-shadow: inset 0 0 0 2px var(--primary-color, #03a9f4); }
-  .tile:focus-visible::after { box-shadow: inset 0 0 0 2px #fff; }
-  .thumb { position: absolute; inset: 0; background: var(--secondary-background-color); }
-  .thumb img {
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    filter: brightness(0.8); transition: filter 0.2s ease;
-  }
-  .tile:hover .thumb img, .tile.active .thumb img { filter: none; }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .tile.unavailable .thumb img { filter: grayscale(1) brightness(0.6); }
   .thumb .placeholder {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -273,6 +275,9 @@ const STYLE = `
   :host([dense]) .cpill { height: 20px; padding: 0 7px; font-size: 11px; gap: 4px; }
   :host([dense]) .tbat { font-size: 10.5px; }
   .message { padding: 4px; color: var(--secondary-text-color); }
+  @media (prefers-reduced-motion: reduce) {
+    .tag.live::before, .tile.active .dot, .spinner { animation: none; }
+  }
 `;
 
 class LiveCameraCard extends HTMLElement {

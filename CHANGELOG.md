@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.5
+
+- **Miniature sempre a piena luminosità:** niente più miniature scurite né
+  effetto al passaggio del mouse.
+- **Selezione più chiara:** la telecamera in onda ha un anello del colore del
+  tema staccato dall'immagine, e il suo pallino diventa il punto rosso del
+  live.
+
 ## 1.0.4
 
 - **Editor visuale completo:** tutto quello che si scrive in YAML ora si
