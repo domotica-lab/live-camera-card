@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.4
+
+- Nuova opzione `debug: true` (solo YAML): sotto la card compare un pannello che mostra, per ogni telecamera, se la miniatura live è partita, il tipo di collegamento (RTC/MSE), gli errori di WebRTC Camera e lo stato del video. Indica anche perché, toccando una miniatura, si apre una nuova connessione invece di spostare il video.
+
 ## 1.6.3
 
 - Miniature live: usano sempre lo stream della telecamera stessa, anche se il dispositivo ha uno stream SD (es. Tapo). Toccando una miniatura il video passa sopra all'istante senza "Collegamento…". Per usare uno stream più leggero indicalo a mano con `thumbnail_entity`.

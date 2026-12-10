@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.6.3";
+const VERSION = "1.6.4";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -353,6 +353,11 @@ const STYLE = `
   }
 
   /* Exactly as wide as the live view: nothing sticks out of the card. */
+  .dbg {
+    margin: 8px 0 0; padding: 8px; border-radius: 8px; white-space: pre-wrap; word-break: break-all;
+    font: 11px/1.4 monospace; background: rgba(0,0,0,.6); color: #9f9; user-select: text;
+  }
+  .dbg[hidden] { display: none; }
   .strip {
     display: grid; grid-template-columns: repeat(var(--lcc-columns, 2), minmax(0, 1fr));
     gap: 10px; width: 100%; min-width: 0; box-sizing: border-box;
@@ -592,6 +597,8 @@ class LiveCameraCard extends HTMLElement {
     this._unwaitConnection();
     if (this._io) this._io.disconnect();
     clearInterval(this._tick);
+    clearInterval(this._dbgTimer);
+    this._dbgTimer = null;
     this._visible = false;
     this._stop();
     this._syncMinis();
@@ -898,6 +905,7 @@ class LiveCameraCard extends HTMLElement {
           </div>
         </div>
         <div class="strip"></div>
+        <pre class="dbg" hidden></pre>
       </div></ha-card>`;
     const $ = (sel) => root.querySelector(sel);
     $(".mute").addEventListener("click", () => this._toggleMute());
@@ -989,6 +997,12 @@ class LiveCameraCard extends HTMLElement {
     this._single = this._config.thumbnails === false || n === 1;
     this.toggleAttribute("single", this._single);
     this._built = true;
+    clearInterval(this._dbgTimer);
+    this._dbgTimer = null;
+    if (this._config.debug) {
+      $(".dbg").hidden = false;
+      this._dbgTimer = setInterval(() => this._debugPanel(), 1000);
+    }
     this._camKey = cams.map((c) => c.entity).join(",");
     if (keep && this._active) {
       $(".player").appendChild(keep);
@@ -1089,6 +1103,53 @@ class LiveCameraCard extends HTMLElement {
    * once) go back to the snapshot. WebRTC Camera's placeholder picture is
    * swapped for a plain transparent one: Safari drew it as a broken "?".
    */
+  // ---------- diagnostics (debug: true) ----------
+
+  _dbg(msg) {
+    if (!this._config.debug) return;
+    const log = this._dbgLog || (this._dbgLog = []);
+    log.push(new Date().toTimeString().slice(0, 8) + " " + msg);
+    if (log.length > 8) log.shift();
+  }
+
+  /** One line on a player: WebRTC Camera's own mode/status, then the video. */
+  _dbgEl(el) {
+    if (!el) return "-";
+    const q = (s) => (el.querySelector(s) && el.querySelector(s).innerText.trim()) || "";
+    const st = ["connecting", "open", "closing", "closed"]; // WebSocket constants
+    const parts = [];
+    if (el.tagName === "WEBRTC-CAMERA") {
+      parts.push(`${q(".mode") || "?"}${q(".status") ? " '" + q(".status") + "'" : ""}`);
+      parts.push(`ws:${st[el.wsState] || el.wsState} pc:${st[el.pcState] || el.pcState}`);
+      if (el.pc) parts.push(`ice:${el.pc.iceConnectionState}`);
+    }
+    const v = this._video(el);
+    if (v) {
+      parts.push(`rs:${v.readyState} ${v.paused ? "paused" : "play"} ${v.videoWidth}x${v.videoHeight} t:${v.currentTime.toFixed(1)}`);
+      if (v.error) parts.push(`err:${v.error.code}`);
+    }
+    if (el._lccStart) parts.push(`${Math.round((Date.now() - el._lccStart) / 1000)}s`);
+    return parts.join(" ");
+  }
+
+  _debugPanel() {
+    const pre = this.shadowRoot && this.shadowRoot.querySelector(".dbg");
+    if (!pre || !this._hass) return;
+    const now = Date.now();
+    const lines = [`live-camera-card ${VERSION} · ${navigator.userAgent.replace(/^.*?\((.*?)\).*$/, "$1").slice(0, 60)}`];
+    for (const cam of this._cameras()) {
+      const id = cam.entity;
+      let what;
+      if (id === this._active) what = "BIG " + (this._everPlayed ? "started " : "connecting ") + this._dbgEl(this._player);
+      else if (this._minis[id]) what = (this._minis[id]._lccOk ? "thumb live " : "thumb starting ") + this._dbgEl(this._minis[id]);
+      else if (now - (this._miniFail[id] || 0) < 60000) what = `thumb failed, retry in ${Math.round((60000 - (now - this._miniFail[id])) / 1000)}s`;
+      else what = `photo (state ${this._state(id) ? this._state(id).state : "missing"}, ${this._status(cam)})`;
+      lines.push(`${cam.name}: ${what}`);
+    }
+    lines.push(...(this._dbgLog || []));
+    pre.textContent = lines.join("\n");
+  }
+
   _checkMinis() {
     const now = Date.now();
     for (const [id, el] of Object.entries(this._minis)) {
@@ -1114,6 +1175,7 @@ class LiveCameraCard extends HTMLElement {
       }
       if (!el._lccOk && now - el._lccStart > 15000) {
         this._miniFail[id] = now;
+        this._dbg(`${id}: thumbnail did not start in 15 s (${this._dbgEl(el)})`);
         this._dispose(el);
         delete this._minis[id];
         this._update();
@@ -1123,6 +1185,7 @@ class LiveCameraCard extends HTMLElement {
       const lastRestart = (this._miniRestart || (this._miniRestart = {}))[id] || 0;
       if (el._lccOk && now - el._lccProgress > 20000 && now - lastRestart > 60000) {
         this._miniRestart[id] = now;
+        this._dbg(`${id}: thumbnail froze, reopened`);
         this._dispose(el);
         delete this._minis[id];
       }
@@ -1844,7 +1907,12 @@ class LiveCameraCard extends HTMLElement {
    */
   _swap(entity) {
     const mini = this._minis[entity];
-    if (!mini || !mini._lccOk || mini._lccSource !== entity || this._talking) return false;
+    if (!mini || !mini._lccOk || mini._lccSource !== entity || this._talking) {
+      if (this._config.debug)
+        this._dbg(`open ${entity}: new connection, ` + (!mini ? "no live thumbnail" : !mini._lccOk ? "thumbnail not started" : mini._lccSource !== entity ? "thumbnail on " + mini._lccSource : "talking"));
+      return false;
+    }
+    if (this._config.debug) this._dbg(`open ${entity}: thumbnail moved up, no new connection`);
     const old = this._player;
     const oldId = this._active;
     delete this._minis[entity];
