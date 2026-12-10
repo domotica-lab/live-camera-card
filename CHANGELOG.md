@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1
+
+- **Telecamere in privacy: niente più "Collegamento…" infinito.** La card
+  considerava partito un video solo quando andava avanti; con la privacy
+  accesa la Tapo manda un'unica immagine ferma, quindi il video grande restava
+  su "Collegamento…" e la miniatura live non era mai considerata pronta (e non
+  poteva salire subito nel riquadro grande). Ora un video è partito appena
+  mostra un'immagine, anche ferma.
+
 ## 1.5.0
 
 - **Cambio istantaneo tra telecamere sempre accese:** se la telecamera che

@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.5.0";
+const VERSION = "1.5.1";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1101,7 +1101,11 @@ class LiveCameraCard extends HTMLElement {
         if (playing && v.currentTime !== el._lccTime) {
           el._lccTime = v.currentTime;
           el._lccProgress = now;
+        }
+        // Running as soon as there is a picture (a still one in privacy mode).
+        if (playing && v.videoWidth > 0 && !el._lccOk) {
           el._lccOk = true;
+          el._lccProgress = now;
         }
         if (el._lccOk) el.classList.add("ok");
         // The last frame stays under the video: what the tile shows if the
@@ -1472,11 +1476,14 @@ class LiveCameraCard extends HTMLElement {
         if (v.currentTime !== this._lastTime) {
           this._lastTime = v.currentTime;
           this._lastProgress = now;
-          if (playing) {
-            this._everPlayed = true;
-            this._attempts = 1;
-            this._dropPreview();
-          }
+        }
+        // Started as soon as there is a picture, even one that doesn't move
+        // (privacy mode sends a single still frame).
+        if (playing && v.videoWidth > 0 && !this._everPlayed) {
+          this._everPlayed = true;
+          this._attempts = 1;
+          this._lastProgress = now;
+          this._dropPreview();
         }
       }
       // Privacy mode: the camera sends a still "Privacy Mode is on" picture,

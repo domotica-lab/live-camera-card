@@ -269,6 +269,24 @@ await sleep(3500);
 check("then the full stream takes over", await card((c) => !c.shadowRoot.querySelector(".preview > *") && c._playing && c._active === "camera.giardino"));
 await page.evaluate(() => (window.SLOW = {}));
 
+// Privacy mode from the start: a still picture still counts as running
+await page.evaluate(() => {
+  window.STILL = ["tapo_hd_stream", "tapo_sd_stream"];
+  window.setState("switch.tapo_privacy", "on");
+});
+await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 3500);
+check("still live thumbnail is shown", await card((c) => !!c._minis["camera.tapo_hd_stream"] && c._minis["camera.tapo_hd_stream"]._lccOk));
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[2].click());
+await sleep(300);
+check("still live thumbnail moves up at once", await card((c) => !!c.shadowRoot.querySelector(".preview > *")));
+await sleep(1500);
+check("still full stream counts as live", await card((c) => c.shadowRoot.querySelector(".tag").textContent === "Live" &&
+  c.shadowRoot.querySelector(".viewer").classList.contains("started")));
+await page.evaluate(() => {
+  window.STILL = [];
+  window.setState("switch.tapo_privacy", "off");
+});
+
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnails: false, thumbnail_refresh: "live" }, 1500);

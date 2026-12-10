@@ -68,6 +68,8 @@ customElements.define("webrtc-camera", class extends HTMLElement {
       v.muted = true; v.autoplay = true; v.playsInline = true;
       v.style.cssText = "width:100%;height:100%;display:block";
       v.srcObject = canvasFor(id).captureStream(15);
+      // A still picture (privacy mode): the video never moves on.
+      if ((window.STILL || []).includes(id)) Object.defineProperty(v, "currentTime", { get: () => 0 });
       this.appendChild(v); v.play().catch(() => {});
     }, (window.SLOW || {})[id] || 300);
   }
