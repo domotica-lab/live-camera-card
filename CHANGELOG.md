@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.7
+
+- Senza WebRTC Camera: le miniature e il video grande non mostrano più la cornice della card di Home Assistant (bordo chiaro, angoli interni) e il video riempie tutto il riquadro.
+
 ## 1.6.6
 
 - Senza WebRTC Camera: dopo un cambio di telecamera la miniatura del video appena lasciato mostra l'ultima immagine finché il lettore di Home Assistant non si è ricollegato, invece di un riquadro nero.

@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.6.6";
+const VERSION = "1.6.7";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -403,6 +403,11 @@ const STYLE = `
     max-width: 100%; object-fit: cover; display: block;
   }
   .thumb .mini .native > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Home Assistant's own player is a picture card: no frame of its own. */
+  .native, .player {
+    --ha-card-border-radius: 0; --ha-card-border-width: 0; --ha-card-border-color: transparent;
+    --ha-card-box-shadow: none; --ha-card-background: transparent; --card-background-color: transparent;
+  }
   .tile.unavailable .thumb img { filter: grayscale(1) brightness(0.6); }
   .thumb .placeholder {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -1509,6 +1514,7 @@ class LiveCameraCard extends HTMLElement {
       type: "picture-entity",
       entity,
       camera_view: "live",
+      fit_mode: "cover",
       show_name: false,
       show_state: false,
       tap_action: { action: "none" },
