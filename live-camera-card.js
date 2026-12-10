@@ -38,7 +38,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.0.6";
+const VERSION = "1.0.7";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -87,7 +87,7 @@ const STYLE = `
     background: none !important; border: none !important; box-shadow: none !important;
     overflow: visible;
   }
-  .body { display: flex; flex-direction: column; gap: 10px; padding: 0; }
+  .body { display: flex; flex-direction: column; gap: 10px; padding: 0; min-width: 0; }
 
   /* ---- live viewer: a rounded picture inside the card ---- */
   .viewer {
@@ -224,23 +224,28 @@ const STYLE = `
     animation: blink 2s ease-in-out infinite;
   }
 
-  /* Room for the selection ring outside the tiles, without moving them. */
+  /* Exactly as wide as the live view: nothing sticks out of the card. */
   .strip {
     display: grid; grid-template-columns: repeat(var(--lcc-columns, 2), minmax(0, 1fr));
-    gap: 10px; padding: 4px; margin: -4px;
+    gap: 10px; width: 100%; min-width: 0; box-sizing: border-box;
   }
   /* Same shape as the live view: the corner scales down with the tile. */
   .tile {
     all: unset; pointer-events: auto; cursor: pointer; min-width: 0; box-sizing: border-box;
     position: relative; display: block; aspect-ratio: 16 / 9;
     border-radius: max(6px, calc(var(--lcc-radius) * 1.3 / var(--lcc-columns, 2)));
-    outline: 2px solid transparent; outline-offset: 2px;
-    transition: outline-color 0.2s ease, transform 0.15s ease;
+    overflow: hidden; contain: layout paint;
+    transition: transform 0.15s ease;
   }
   .tile:active { transform: scale(0.97); }
-  /* Selected: a ring in the theme colour, set off from the picture by a gap. */
-  .tile.active { outline-color: var(--primary-color, #03a9f4); }
-  .tile:focus-visible { outline-color: var(--primary-text-color); }
+  /* Selected: a ring in the theme colour drawn inside the tile, over the picture. */
+  .tile::after {
+    content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    border-radius: inherit; box-shadow: inset 0 0 0 2px transparent;
+    transition: box-shadow 0.2s ease;
+  }
+  .tile.active::after { box-shadow: inset 0 0 0 2.5px var(--primary-color, #03a9f4); }
+  .tile:focus-visible::after { box-shadow: inset 0 0 0 2px var(--primary-text-color); }
   .thumb {
     position: absolute; inset: 0; overflow: hidden; border-radius: inherit;
     background: var(--secondary-background-color);
@@ -249,7 +254,10 @@ const STYLE = `
   .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* Live thumbnail: a muted video over the snapshot, which stays as poster. */
   .thumb .mini { position: absolute; inset: 0; pointer-events: none; }
-  .thumb .mini > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .thumb .mini > * {
+    position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important;
+    max-width: 100%; object-fit: cover; display: block;
+  }
   .tile.unavailable .thumb img { filter: grayscale(1) brightness(0.6); }
   .thumb .placeholder {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -260,7 +268,7 @@ const STYLE = `
   .caption {
     position: absolute; left: 6px; right: 6px; bottom: 6px;
     display: flex; align-items: center; justify-content: space-between; gap: 4px;
-    pointer-events: none;
+    pointer-events: none; z-index: 3;
   }
   .cpill {
     display: inline-flex; align-items: center; gap: 5px; min-width: 0;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.7
+
+- **Miniature dentro la card:** la fila delle miniature è larga esattamente
+  quanto il video e non esce più dai bordi della card. L'anello di selezione
+  ora è disegnato dentro la miniatura.
+- Le miniature live restano sempre nella loro casella, qualunque player
+  venga usato.
+
 ## 1.0.6
 
 - **Miniature live:** con `thumbnail_refresh: live` (o "Miniature live"
