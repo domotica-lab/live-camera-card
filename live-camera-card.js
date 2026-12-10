@@ -38,7 +38,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.0.3";
+const VERSION = "1.0.4";
 
 const POSITIONS = [
   "top-left", "top-center", "top-right",
@@ -988,6 +988,23 @@ const EDITOR_LABELS = {
     pos_hidden: "Nascosto",
     name: "Nome",
     controls: "Pulsanti sul video",
+    autostart: "Avvio automatico",
+    thumbnail_refresh: "Aggiorna miniature",
+    battery: "Batteria",
+    connected: "Collegamento",
+    charging: "In carica",
+    ptz_off: "Nascondi PTZ",
+    ptz_up: "PTZ su",
+    ptz_down: "PTZ giù",
+    ptz_left: "PTZ sinistra",
+    ptz_right: "PTZ destra",
+    icon_for: "Icona",
+    help_autostart: "Spento: parte solo la telecamera che tocchi",
+    help_thumbnail_refresh: "Secondi tra le foto delle telecamere ferme; 0 = solo all'apertura",
+    help_battery: "Vuoto: trovata sul dispositivo",
+    help_connected: "Vuoto: trovato sul dispositivo",
+    help_charging: "Vuoto: trovato sul dispositivo",
+    help_ptz_off: "Vuoto sotto: frecce trovate sul dispositivo",
     help_cameras: "Vuoto: tutte le telecamere",
     help_autoplay: "Vuoto: la prima",
     help_mode: "Automatico: WebRTC, se non disponibile MSE",
@@ -1020,6 +1037,23 @@ const EDITOR_LABELS = {
     pos_hidden: "Hidden",
     name: "Name",
     controls: "Buttons on the video",
+    autostart: "Autoplay",
+    thumbnail_refresh: "Refresh thumbnails",
+    battery: "Battery",
+    connected: "Connected",
+    charging: "Charging",
+    ptz_off: "Hide PTZ",
+    ptz_up: "PTZ up",
+    ptz_down: "PTZ down",
+    ptz_left: "PTZ left",
+    ptz_right: "PTZ right",
+    icon_for: "Icon",
+    help_autostart: "Off: only the camera you tap plays",
+    help_thumbnail_refresh: "Seconds between photos of idle cameras; 0 = only on open",
+    help_battery: "Empty: found on the device",
+    help_connected: "Empty: found on the device",
+    help_charging: "Empty: found on the device",
+    help_ptz_off: "Empty below: arrows found on the device",
     help_cameras: "Empty: every camera",
     help_autoplay: "Empty: the first one",
     help_mode: "Automatic: WebRTC, else MSE",
@@ -1090,6 +1124,33 @@ class LiveCameraCardEditor extends HTMLElement {
               ],
             },
             { name: "controls", selector: { entity: { multiple: true } } },
+            // One icon field per chosen button (empty = the entity's own icon).
+            ...(c.controls || [])
+              .map((k) => (typeof k === "string" ? k : k && k.entity))
+              .filter(Boolean)
+              .map((e) => ({ name: `icon_${e}`, selector: { icon: {} } })),
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                { name: "battery", selector: { entity: { filter: { domain: "sensor" } } } },
+                { name: "connected", selector: { entity: { filter: { domain: "binary_sensor" } } } },
+                { name: "charging", selector: { entity: { filter: { domain: "binary_sensor" } } } },
+              ],
+            },
+            { name: "ptz_off", selector: { boolean: {} } },
+            ...(c.ptz === false
+              ? []
+              : [
+                  {
+                    type: "grid",
+                    name: "",
+                    schema: ["up", "down", "left", "right"].map((d) => ({
+                      name: `ptz_${d}`,
+                      selector: { entity: { filter: { domain: "button" } } },
+                    })),
+                  },
+                ]),
           ],
         };
       });
@@ -1099,12 +1160,25 @@ class LiveCameraCardEditor extends HTMLElement {
     const filter = { domain: "camera" };
     return [
       { name: "cameras", selector: { entity: { multiple: true, filter } } },
-      { name: "autoplay", selector: { entity: { filter } } },
       {
         type: "grid",
         name: "",
         schema: [
+          { name: "autostart", selector: { boolean: {} } },
           { name: "muted", selector: { boolean: {} } },
+        ],
+      },
+      ...(this._config.autoplay === false
+        ? []
+        : [{ name: "autoplay", selector: { entity: { filter } } }]),
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          {
+            name: "thumbnail_refresh",
+            selector: { number: { min: 0, max: 3600, step: 5, mode: "box", unit_of_measurement: "s" } },
+          },
           {
             name: "columns",
             selector: {
@@ -1155,6 +1229,8 @@ class LiveCameraCardEditor extends HTMLElement {
     const data = {
       cameras: (c.cameras || []).map((x) => (typeof x === "string" ? x : x.entity)).filter(Boolean),
       autoplay: c.autoplay || "",
+      autostart: c.autoplay !== false,
+      thumbnail_refresh: c.thumbnail_refresh ?? 30,
       muted: c.muted !== false,
       player: c.player || "auto",
       mode: c.mode || "webrtc,mse",
@@ -1170,7 +1246,18 @@ class LiveCameraCardEditor extends HTMLElement {
         live_position: cam.live_position || "default",
         name_position: cam.name_position || "default",
         controls: (cam.controls || []).map((k) => (typeof k === "string" ? k : k.entity)),
+        battery: cam.battery || "",
+        connected: cam.connected || "",
+        charging: cam.charging || "",
+        ptz_off: cam.ptz === false,
       };
+      const sec = data[`cam_${cam.entity}`];
+      for (const k of cam.controls || []) {
+        if (k && typeof k === "object" && k.icon) sec[`icon_${k.entity}`] = k.icon;
+      }
+      for (const d of ["up", "down", "left", "right"]) {
+        sec[`ptz_${d}`] = (cam.ptz && cam.ptz[d]) || "";
+      }
     }
     return data;
   }
@@ -1190,7 +1277,14 @@ class LiveCameraCardEditor extends HTMLElement {
     }
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (field) => this._l(field.name) || field.name;
+      this._form.computeLabel = (field) => {
+        if (field.name && field.name.startsWith("icon_")) {
+          const id = field.name.slice(5);
+          const st = this._hass && this._hass.states[id];
+          return `${this._l("icon_for")}: ${(st && st.attributes.friendly_name) || id}`;
+        }
+        return this._l(field.name) || field.name;
+      };
       this._form.computeHelper = (field) => this._l(`help_${field.name}`) || "";
       this._form.addEventListener("value-changed", (ev) => this._changed(ev.detail.value));
       this.appendChild(this._form);
@@ -1220,16 +1314,38 @@ class LiveCameraCardEditor extends HTMLElement {
         // Keep per-button options (icon, name) of buttons still chosen.
         const old = {};
         for (const k of cam.controls || []) if (k && typeof k === "object") old[k.entity] = k;
-        const ctl = (sec.controls || []).map((e) => old[e] || e);
+        const ctl = (sec.controls || []).map((e) => {
+          const item = { ...(old[e] || {}), entity: e };
+          const icon = sec[`icon_${e}`];
+          if (icon) item.icon = icon;
+          else if (`icon_${e}` in sec) delete item.icon;
+          return Object.keys(item).length === 1 ? e : item;
+        });
         if (ctl.length) cam.controls = ctl;
         else delete cam.controls;
+        for (const k of ["battery", "connected", "charging"]) {
+          if (sec[k]) cam[k] = sec[k];
+          else delete cam[k];
+        }
+        if (sec.ptz_off) cam.ptz = false;
+        else {
+          const ptz = {};
+          for (const d of ["up", "down", "left", "right"]) if (sec[`ptz_${d}`]) ptz[d] = sec[`ptz_${d}`];
+          if (Object.keys(ptz).length) cam.ptz = ptz;
+          else delete cam.ptz;
+        }
       }
       return Object.keys(cam).length === 1 ? id : cam;
     });
     if (cams.length) config.cameras = cams;
     else delete config.cameras;
-    if (value.autoplay) config.autoplay = value.autoplay;
+    if (value.autostart === false) config.autoplay = false;
+    else if (value.autoplay) config.autoplay = value.autoplay;
     else delete config.autoplay;
+    const refresh = Number(value.thumbnail_refresh);
+    if (Number.isFinite(refresh) && refresh !== 30 && value.thumbnail_refresh !== "") {
+      config.thumbnail_refresh = Math.max(0, refresh);
+    } else delete config.thumbnail_refresh;
     if (value.muted === false) config.muted = false;
     else delete config.muted;
     if (value.player && value.player !== "auto") config.player = value.player;

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4
+
+- **Editor visuale completo:** tutto quello che si scrive in YAML ora si
+  imposta anche dall'editor.
+  - Generali: *Avvio automatico* (spento = `autoplay: false`) e *Aggiorna
+    miniature* (`thumbnail_refresh`, in secondi).
+  - Per ogni telecamera: icona di ogni pulsante sul video, sensori di
+    batteria, collegamento e carica, frecce PTZ una per una o *Nascondi PTZ*.
+
 ## 1.0.3
 
 - **Miniature aggiornate:** quella della telecamera in onda segue il video

@@ -19,7 +19,8 @@ batteria delle telecamere a batteria) porta un solo video alla volta.
   telecamera: anche diversi per ogni telecamera.
 - **Batteria e collegamento** sotto ogni miniatura, trovati da soli sul
   dispositivo.
-- **Editor visuale** completo, con una sezione per ogni telecamera.
+- **Editor visuale** completo, con una sezione per ogni telecamera: ogni
+  opzione qui sotto si imposta anche senza YAML.
 - Funziona con qualsiasi telecamera di Home Assistant (Reolink, Tapo,
   [Neolink Local](https://github.com/domotica-lab/neolink-local), …).
 
