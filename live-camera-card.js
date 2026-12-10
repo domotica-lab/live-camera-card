@@ -47,7 +47,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.5.1";
+const VERSION = "1.6.0";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1071,9 +1071,12 @@ class LiveCameraCard extends HTMLElement {
     for (const [id, source] of want) {
       if (this._minis[id]) continue;
       const box = this.shadowRoot.querySelector(`.tile[data-entity="${id}"] .mini`);
-      const el = this._createMini(source);
+      // Its own full stream (no lighter one): with audio, so it can become
+      // the big video as it is when tapped.
+      const el = this._createMini(source, source === id);
       if (!box || !el) continue;
       el._lccStart = Date.now();
+      el._lccSource = source;
       this._minis[id] = el;
       box.appendChild(el);
     }
@@ -1097,6 +1100,7 @@ class LiveCameraCard extends HTMLElement {
       if (v) {
         const poster = v.getAttribute("poster");
         if (poster && poster.startsWith("data:image/png")) v.setAttribute("poster", BLANK);
+        if (!v.muted) v.muted = true;
         const playing = v.readyState >= 2 && !v.paused;
         if (playing && v.currentTime !== el._lccTime) {
           el._lccTime = v.currentTime;
@@ -1132,13 +1136,13 @@ class LiveCameraCard extends HTMLElement {
     this._syncMinis();
   }
 
-  _createMini(entity) {
+  _createMini(entity, audio = false) {
     if (this._usesWebrtc()) {
       const el = document.createElement("webrtc-camera");
       el.setConfig({
         entity,
         mode: this._config.mode || "webrtc,mse",
-        media: "video",
+        media: audio ? "video,audio" : "video",
         muted: true,
         ui: false,
         background: false,
@@ -1350,6 +1354,7 @@ class LiveCameraCard extends HTMLElement {
   async _play(entity, keep = false) {
     // keep: reopen the same camera (frozen picture, talk on/off).
     if (this._active === entity && !keep) return;
+    if (!keep && this._swap(entity)) return;
     // An always-on camera whose live thumbnail is running: that video moves
     // up at once (same stream, nothing to reconnect) and stays until the
     // full-quality stream is ready. Battery cameras have no live thumbnail
@@ -1830,6 +1835,47 @@ class LiveCameraCard extends HTMLElement {
       /* ignore */
     }
     el.remove();
+  }
+
+  /**
+   * Always-on camera whose live thumbnail plays its own full stream: the two
+   * videos swap places, nothing reconnects. The tapped thumbnail becomes the
+   * big video; the big one becomes its camera's thumbnail.
+   */
+  _swap(entity) {
+    const mini = this._minis[entity];
+    if (!mini || !mini._lccOk || mini._lccSource !== entity || this._talking) return false;
+    const old = this._player;
+    const oldId = this._active;
+    delete this._minis[entity];
+    this._player = null;
+    this._stop(true);
+    const oldCam = oldId && this._cameras().find((c) => c.entity === oldId);
+    const box = oldCam && this.shadowRoot.querySelector(`.tile[data-entity="${oldId}"] .mini`);
+    const live = oldCam && (oldCam.liveThumb === null ? this._liveThumbs() : oldCam.liveThumb);
+    const ownStream = oldCam && !(oldCam.thumbEntity && this._state(oldCam.thumbEntity));
+    if (old && box && live && ownStream && old.tagName === "WEBRTC-CAMERA") {
+      const now = Date.now();
+      Object.assign(old, { _lccOk: true, _lccStart: now, _lccProgress: now, _lccSource: oldId });
+      old.classList.add("ok");
+      const v = this._video(old);
+      if (v) v.muted = true;
+      this._minis[oldId] = old;
+      box.appendChild(old);
+    } else this._dispose(old);
+    const now = Date.now();
+    Object.assign(this, {
+      _active: entity, _last: entity, _failed: null, _talking: false, _reconnecting: false,
+      _padOpen: false, _playing: false, _stalled: false, _everPlayed: false, _attempts: 1,
+      _startedAt: now, _lastProgress: now, _lastTime: -1,
+    });
+    this._resetZoom();
+    this._player = mini;
+    this.shadowRoot.querySelector(".player").appendChild(mini);
+    const token = (this._token = (this._token || 0) + 1);
+    this._watchPlaying(mini, token);
+    this._update();
+    return true;
   }
 
   _dropPreview() {

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0
+
+- **Cambio telecamera istantaneo, senza ricollegare niente:** con le
+  miniature live, se una telecamera non ha uno stream leggero (la miniatura
+  usa lo stesso stream del video grande, come le Tapo con solo l'alta
+  qualità), toccandola i due video si scambiano di posto: la miniatura diventa
+  il video grande (con l'audio) e il video grande diventa la miniatura della
+  sua telecamera. Tutti gli stream si aprono all'apertura del pop-up e restano
+  aperti; nessuna nuova connessione quando cambi.
+- Le telecamere con uno stream leggero per la miniatura usano il cambio della
+  1.5.0; quelle senza miniatura live (a batteria) cambiano come sempre, uno
+  stream alla volta.
+
 ## 1.5.1
 
 - **Telecamere in privacy: niente più "Collegamento…" infinito.** La card

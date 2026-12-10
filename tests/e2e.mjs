@@ -257,8 +257,8 @@ check("last frames survive a reload", await card((c) => !!(c._frames["camera.por
 
 // Always-on cameras with live thumbnails: switching is instant
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 3500);
-await page.evaluate(() => (window.SLOW = { giardino: 3000 }));
-await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
+await page.evaluate(() => (window.SLOW = { tapo_hd_stream: 3000 }));
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[2].click());
 await sleep(400);
 check("live thumbnail moves up at once", await card((c) => {
   const p = c.shadowRoot.querySelector(".preview > *");
@@ -266,7 +266,7 @@ check("live thumbnail moves up at once", await card((c) => {
   return !!v && !v.paused && v.readyState >= 2 && c.shadowRoot.querySelector(".tag").textContent === "Live";
 }));
 await sleep(3500);
-check("then the full stream takes over", await card((c) => !c.shadowRoot.querySelector(".preview > *") && c._playing && c._active === "camera.giardino"));
+check("then the full stream takes over", await card((c) => !c.shadowRoot.querySelector(".preview > *") && c._playing && c._active === "camera.tapo_hd_stream"));
 await page.evaluate(() => (window.SLOW = {}));
 
 // Privacy mode from the start: a still picture still counts as running
@@ -286,6 +286,21 @@ await page.evaluate(() => {
   window.STILL = [];
   window.setState("switch.tapo_privacy", "off");
 });
+
+// Live thumbnails on the camera's own stream: switching swaps the videos, nothing reconnects
+await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 3500);
+await page.evaluate(() => (window.OPENED = []));
+await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
+await sleep(1200);
+check("swap: tapped camera plays at once", await card((c) => c._active === "camera.giardino" && c._playing &&
+  c.shadowRoot.querySelector(".viewer").classList.contains("started")));
+check("swap: previous video becomes its thumbnail", await card((c) => {
+  const m = c._minis["camera.portone"];
+  return !!m && m.parentNode.closest(".tile").dataset.entity === "camera.portone" && c._video(m).muted;
+}));
+await sleep(2000);
+check("swap: no new connection", (await page.evaluate(() => window.OPENED)).length === 0, JSON.stringify(await page.evaluate(() => window.OPENED)));
+check("swap: one big video", await card((c) => c.shadowRoot.querySelectorAll(".player > *").length === 1));
 
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
