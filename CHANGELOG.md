@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.8
+
+- Tutto schermo su PC: ora è davvero quello di Home Assistant. Il pulsante apre la finestra della telecamera di Home Assistant (come dall'integrazione) e mette subito a tutto schermo il suo video, con "Live", audio e comandi originali. Uscendo dal tutto schermo la finestra si chiude e torni alla card.
+- Se il browser non concede il tutto schermo in tempo, la finestra della telecamera resta aperta: basta premere il suo pulsante tutto schermo.
+
 ## 1.7.7
 
 - Tutto schermo sul PC (e Android): apre il lettore originale di Home Assistant della telecamera, lo stesso della finestra dell'integrazione (Live, volume, picture-in-picture), con l'audio. Il video della card resta sotto, muto, e riprende quando esci. Su iPhone resta il lettore del telefono.

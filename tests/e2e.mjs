@@ -305,21 +305,29 @@ await page.evaluate(() => {
   if (!customElements.get("ha-camera-stream")) customElements.define("ha-camera-stream", class extends HTMLElement {});
 });
 await mount({ cameras: CAMS }, 1500);
-check("PC full screen: Home Assistant's own player, with controls and sound", await card(async (c) => {
-  let asked = null;
-  const orig = HTMLElement.prototype.requestFullscreen;
-  HTMLElement.prototype.requestFullscreen = function () { asked = this; return Promise.resolve(); };
+check("PC full screen: opens Home Assistant's camera window and puts its video full screen", await card(async (c) => {
+  let opened = null;
+  window.addEventListener("hass-more-info", (e) => {
+    opened = e.detail.entityId;
+    const d = document.createElement("ha-more-info-dialog");
+    d.attachShadow({ mode: "open" }).innerHTML = "<div><video></video></div>";
+    d.closeDialog = () => { d.remove(); window.__closed = true; };
+    window.__dlgVideo = d.shadowRoot.querySelector("video");
+    window.__dlgVideo.requestFullscreen = function () { window.__fsAsked = this; return Promise.resolve(); };
+    document.body.appendChild(d);
+  }, { once: true });
   c.shadowRoot.querySelector(".full").click();
-  HTMLElement.prototype.requestFullscreen = orig;
-  await new Promise((r) => setTimeout(r, 300));
-  const cs = c._hafs && c._hafs.querySelector("ha-camera-stream");
-  return asked === c._hafs && !!cs && cs.controls === true && cs.muted === false && cs.stateObj.entity_id === c._active;
+  await new Promise((r) => setTimeout(r, 500));
+  return opened === c._active && window.__fsAsked === window.__dlgVideo && c._hafs && c._hafs.tagName === "HA-MORE-INFO-DIALOG";
 }));
 check("PC full screen: the card's own video keeps quiet meanwhile", await card(async (c) => {
   await new Promise((r) => setTimeout(r, 1200));
   return c._video(c._player).muted === true;
 }));
-await card((c) => { c._closeHaFullscreen(); });
+check("PC full screen: leaving it closes Home Assistant's window", await card((c) => {
+  c._closeHaFullscreen();
+  return window.__closed === true && !document.querySelector("ha-more-info-dialog") && !c._hafs;
+}));
 
 // iPhone: the phone's own player
 await mount({ cameras: CAMS }, 1500);

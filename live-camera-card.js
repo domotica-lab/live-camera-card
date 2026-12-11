@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.7";
+const VERSION = "1.7.8";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -333,13 +333,6 @@ const STYLE = `
   .body.fs .still, .body.fs .player video { object-fit: contain; }
   .body:fullscreen .strip, .body.fs .strip, .body:fullscreen .dbg, .body.fs .dbg { display: none !important; }
   .viewer:fullscreen .still, .viewer:fullscreen .player video { object-fit: contain; }
-  /* Home Assistant's own player, full screen. */
-  .hafs { display: none; }
-  .hafs:fullscreen {
-    display: flex; align-items: center; justify-content: center; background: #000;
-    --video-max-height: 100vh;
-  }
-  .hafs:fullscreen ha-camera-stream { width: 100%; max-height: 100vh; }
 
   /* ---- camera grid: picture tiles, name and battery on the picture ---- */
   .bat { font-variant-numeric: tabular-nums; }
@@ -504,8 +497,6 @@ class LiveCameraCard extends HTMLElement {
     this._hass = hass;
     if (this._player) this._player.hass = hass;
     for (const el of Object.values(this._minis)) el.hass = hass;
-    const hcs = this._hafs && this._hafs.querySelector("ha-camera-stream");
-    if (hcs) hcs.hass = hass;
     if (!old) return this._render();
     if (!this._built) {
       // Nothing to show: rebuild only once a camera appears.
@@ -611,7 +602,7 @@ class LiveCameraCard extends HTMLElement {
     this._unwaitConnection();
     if (this._io) this._io.disconnect();
     clearInterval(this._tick);
-    this._closeHaFullscreen();
+    this._hafsToken = (this._hafsToken || 0) + 1;
     clearInterval(this._dbgTimer);
     this._dbgTimer = null;
     this._visible = false;
@@ -1935,53 +1926,63 @@ class LiveCameraCard extends HTMLElement {
   }
 
   /**
-   * PC / Android: Home Assistant's own camera player, full screen, exactly as
-   * from the camera's window (its live badge, sound, picture-in-picture).
-   * The card's own video keeps running underneath.
+   * PC / Android: exactly Home Assistant's own full screen. The camera's
+   * window opens (as from the integration) and its video goes full screen;
+   * leaving full screen closes the window again.
    */
   _haFullscreen(entity) {
-    const box = document.createElement("div");
-    box.className = "hafs";
-    this.shadowRoot.querySelector(".body").appendChild(box);
-    this._hafs = box;
-    // Asked straight away, while the tap still allows it.
-    box.requestFullscreen().catch(() => {
-      this._closeHaFullscreen();
-      this._videoFullscreen();
-    });
-    (async () => {
-      if (!customElements.get("ha-camera-stream")) {
-        // Home Assistant loads its player with its picture cards.
-        try {
-          const helpers = await window.loadCardHelpers();
-          await helpers.createCardElement({ type: "picture-entity", entity, camera_view: "live" });
-        } catch (e) {
-          /* below: wait for it anyway */
-        }
-        await Promise.race([customElements.whenDefined("ha-camera-stream"), new Promise((r) => setTimeout(r, 4000))]);
+    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entity }, bubbles: true, composed: true }));
+    const t0 = Date.now();
+    const token = (this._hafsToken = (this._hafsToken || 0) + 1);
+    const find = () => {
+      if (token !== this._hafsToken) return;
+      const dialog = this._deepFind(document.body, (n) => n.tagName === "HA-MORE-INFO-DIALOG", 12);
+      const v = dialog && this._deepFind(dialog, (n) => n.tagName === "VIDEO", 25);
+      if (v && v.requestFullscreen) {
+        this._hafs = dialog;
+        v.requestFullscreen().catch(() => {
+          // Too late for the browser: the camera's window stays open, its own button does it.
+          this._hafs = null;
+        });
+        return;
       }
-      if (this._hafs !== box) return;
-      if (!customElements.get("ha-camera-stream")) {
-        // No Home Assistant player here: the card's own video instead.
-        this._closeHaFullscreen();
-        if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-        return this._videoFullscreen();
-      }
-      const cs = document.createElement("ha-camera-stream");
-      cs.hass = this._hass;
-      cs.stateObj = this._hass.states[entity];
-      cs.controls = true;
-      cs.muted = false;
-      cs.allowExoPlayer = true;
-      box.appendChild(cs);
-    })();
+      // The tap allows full screen for a few seconds only.
+      if (Date.now() - t0 < 4500) setTimeout(find, 100);
+    };
+    setTimeout(find, 50);
   }
 
-  _closeHaFullscreen() {
-    const box = this._hafs;
-    this._hafs = null;
-    if (box) box.remove();
+  /** First node under root (through shadow roots) that matches. */
+  _deepFind(root, test, depth) {
+    const seen = new Set();
+    const walk = (node, d) => {
+      if (!node || d > depth || seen.has(node)) return null;
+      seen.add(node);
+      if (node !== root && test(node)) return node;
+      const kids = [...(node.children || []), ...(node.shadowRoot ? node.shadowRoot.children : [])];
+      for (const k of kids) {
+        const r = walk(k, d + 1);
+        if (r) return r;
+      }
+      return null;
+    };
+    return walk(root, 0);
   }
+
+  /** Leaving full screen: the camera's window that we opened closes too. */
+  _closeHaFullscreen() {
+    const dialog = this._hafs;
+    this._hafs = null;
+    this._hafsToken = (this._hafsToken || 0) + 1;
+    if (dialog && typeof dialog.closeDialog === "function") {
+      try {
+        dialog.closeDialog();
+      } catch (e) {
+        /* already closed */
+      }
+    }
+  }
+
 
   /**
    * The browser's own full screen video, as Home Assistant's player does:
