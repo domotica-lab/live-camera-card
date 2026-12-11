@@ -300,7 +300,18 @@ await sleep(1500);
 check("stream not found: switching still works", await card((c) => c._active === "camera.giardino" && c.shadowRoot.querySelector(".tag").textContent === "Live"));
 await page.evaluate(() => { window.NOTFOUND = false; });
 
-// Full screen where the page can't go full screen (iPhone): the card covers the screen
+// iPhone: the phone's own player
+await mount({ cameras: CAMS }, 1500);
+check("iPhone full screen: the phone's own player", await card((c) => {
+  c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
+  const v = c._video(c._player);
+  let native = false;
+  v.webkitEnterFullscreen = () => { native = true; };
+  c.shadowRoot.querySelector(".full").click();
+  return native && !c._coverFs;
+}));
+
+// Full screen where neither works: the card covers the screen
 const vp = page.viewportSize();
 await page.setViewportSize({ width: 1200, height: 800 });
 await mount({ cameras: CAMS }, 1500);

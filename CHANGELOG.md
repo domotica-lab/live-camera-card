@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.3
+
+- Tutto schermo su iPhone: torna ad aprire il video nel lettore nativo del telefono, come prima della 1.7.0. Sul PC (e dove la pagina può andare a tutto schermo) resta la sola telecamera selezionata.
+
 ## 1.7.2
 
 - Tutto schermo: mostra solo la telecamera selezionata, senza miniature, sia sul PC sia sul telefono (in verticale e in orizzontale). Su iPhone la card copre lo schermo con il video e i suoi pulsanti, invece del lettore del telefono.

@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.2";
+const VERSION = "1.7.3";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1893,9 +1893,8 @@ class LiveCameraCard extends HTMLElement {
   }
 
   /**
-   * Full screen: the video and the row of cameras. Where the page can't go
-   * full screen (iPhone: only a bare video can, in the phone's own player),
-   * the card covers the screen instead, with the same layout.
+   * Full screen: only the camera on screen. On iPhone (no full screen for a
+   * page) the video opens in the phone's own player.
    */
   _fullscreen() {
     const body = this.shadowRoot.querySelector(".body");
@@ -1904,10 +1903,24 @@ class LiveCameraCard extends HTMLElement {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
     } else if (body.requestFullscreen && document.fullscreenEnabled !== false) {
-      body.requestFullscreen().catch(() => this._setCoverFs(true));
+      body.requestFullscreen().catch(() => this._videoFullscreen());
     } else {
-      this._setCoverFs(true);
+      this._videoFullscreen();
     }
+  }
+
+  /** iPhone: the phone's own video player; the card covers the screen only without one. */
+  _videoFullscreen() {
+    const v = this._video(this._player);
+    if (v && v.webkitEnterFullscreen) {
+      try {
+        v.webkitEnterFullscreen();
+        return;
+      } catch (e) {
+        /* not allowed here: cover the screen */
+      }
+    }
+    this._setCoverFs(true);
   }
 
   _setCoverFs(on) {
