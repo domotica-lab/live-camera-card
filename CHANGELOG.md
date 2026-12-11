@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.5
+
+- Tutto schermo sul PC: apre il video nel lettore del browser, come fa Home Assistant (stessi pulsanti: audio, picture-in-picture, uscita), invece della vista della card. Su iPhone resta il lettore del telefono. Uscendo, la card torna com'era e il video continua.
+
 ## 1.7.4
 
 - Miniature: se l'ultima riga non è piena (es. 5 telecamere su 3 colonne), le sue miniature stanno al centro invece che a sinistra, con la stessa misura delle altre.

@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.4";
+const VERSION = "1.7.5";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -563,6 +563,9 @@ class LiveCameraCard extends HTMLElement {
     document.addEventListener("visibilitychange", this._onVisibility);
     this._onFullscreen = () => {
       const v = this._video(this._player);
+      // The video's own controls are for its full screen only.
+      this._fsVideo = document.fullscreenElement ? v : null;
+      if (v && !document.fullscreenElement) v.controls = false;
       if (v) v.style.objectFit = document.fullscreenElement ? "contain" : "";
       this._resetZoom();
       if (this._built) this._update();
@@ -1558,7 +1561,8 @@ class LiveCameraCard extends HTMLElement {
       const now = Date.now();
       if (v) {
         // The player may turn its native controls back on (e.g. on reconnect).
-        if (v.controls) v.controls = false;
+        const own = document.fullscreenElement && (document.fullscreenElement === v || this._fsVideo === v);
+        if (v.controls && !own) v.controls = false;
         if (v.muted !== this._muted) v.muted = this._muted;
         // Full screen shows the whole picture (the player's own style crops it).
         const fit = document.fullscreenElement || this._coverFs ? "contain" : "";
@@ -1907,16 +1911,28 @@ class LiveCameraCard extends HTMLElement {
     if (this._coverFs) return this._setCoverFs(false);
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
-    } else if (body.requestFullscreen && document.fullscreenEnabled !== false) {
-      body.requestFullscreen().catch(() => this._videoFullscreen());
     } else {
       this._videoFullscreen();
     }
   }
 
-  /** iPhone: the phone's own video player; the card covers the screen only without one. */
+  /**
+   * The browser's own full screen video, as Home Assistant's player does:
+   * its own sound, picture-in-picture and exit buttons. iPhone: the phone's
+   * player. Without a video yet, the card covers the screen.
+   */
   _videoFullscreen() {
     const v = this._video(this._player);
+    if (v && v.requestFullscreen && document.fullscreenEnabled !== false) {
+      this._fsVideo = v;
+      v.controls = true;
+      v.requestFullscreen().catch(() => {
+        this._fsVideo = null;
+        v.controls = false;
+        this._setCoverFs(true);
+      });
+      return;
+    }
     if (v && v.webkitEnterFullscreen) {
       try {
         v.webkitEnterFullscreen();

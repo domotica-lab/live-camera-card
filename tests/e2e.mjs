@@ -300,11 +300,21 @@ await sleep(1500);
 check("stream not found: switching still works", await card((c) => c._active === "camera.giardino" && c.shadowRoot.querySelector(".tag").textContent === "Live"));
 await page.evaluate(() => { window.NOTFOUND = false; });
 
+// PC: the browser's own full screen video, with its own controls (like Home Assistant's player)
+await mount({ cameras: CAMS }, 1500);
+check("PC full screen: the browser's own video player with its controls", await card((c) => {
+  const v = c._video(c._player);
+  let asked = false;
+  v.requestFullscreen = () => { asked = true; return new Promise(() => {}); };
+  c.shadowRoot.querySelector(".full").click();
+  return asked && v.controls === true && !c._coverFs;
+}));
+
 // iPhone: the phone's own player
 await mount({ cameras: CAMS }, 1500);
 check("iPhone full screen: the phone's own player", await card((c) => {
-  c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
   const v = c._video(c._player);
+  v.requestFullscreen = undefined;
   let native = false;
   v.webkitEnterFullscreen = () => { native = true; };
   c.shadowRoot.querySelector(".full").click();
@@ -316,7 +326,7 @@ const vp = page.viewportSize();
 await page.setViewportSize({ width: 1200, height: 800 });
 await mount({ cameras: CAMS }, 1500);
 await card((c) => {
-  c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
+  c._video(c._player).requestFullscreen = undefined;
   c.shadowRoot.querySelector(".full").click();
 });
 await sleep(300);
@@ -338,7 +348,7 @@ check("full screen: the button closes it", await card((c) => !c._coverFs && !c.s
 await page.setViewportSize({ width: 390, height: 844 });
 await mount({ cameras: CAMS }, 1500);
 await card((c) => {
-  c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
+  c._video(c._player).requestFullscreen = undefined;
   c.shadowRoot.querySelector(".full").click();
 });
 await sleep(300);
