@@ -305,28 +305,19 @@ await page.evaluate(() => {
   if (!customElements.get("ha-camera-stream")) customElements.define("ha-camera-stream", class extends HTMLElement {});
 });
 await mount({ cameras: CAMS }, 1500);
-check("PC full screen: opens Home Assistant's camera window and puts its video full screen", await card(async (c) => {
-  let opened = null;
-  window.addEventListener("hass-more-info", (e) => {
-    opened = e.detail.entityId;
-    const d = document.createElement("ha-more-info-dialog");
-    d.attachShadow({ mode: "open" }).innerHTML = "<div><video></video></div>";
-    d.closeDialog = () => { d.remove(); window.__closed = true; };
-    window.__dlgVideo = d.shadowRoot.querySelector("video");
-    window.__dlgVideo.requestFullscreen = function () { window.__fsAsked = this; return Promise.resolve(); };
-    document.body.appendChild(d);
-  }, { once: true });
+check("PC full screen: the card itself, as it is, goes full screen", await card(async (c) => {
+  let asked = null;
+  const body = c.shadowRoot.querySelector(".body");
+  const orig = HTMLElement.prototype.requestFullscreen;
+  HTMLElement.prototype.requestFullscreen = function () { asked = this; return Promise.resolve(); };
+  let opened = false;
+  const on = () => { opened = true; };
+  window.addEventListener("hass-more-info", on);
   c.shadowRoot.querySelector(".full").click();
-  await new Promise((r) => setTimeout(r, 500));
-  return opened === c._active && window.__fsAsked === window.__dlgVideo && c._hafs && c._hafs.tagName === "HA-MORE-INFO-DIALOG";
-}));
-check("PC full screen: the card's own video keeps quiet meanwhile", await card(async (c) => {
-  await new Promise((r) => setTimeout(r, 1200));
-  return c._video(c._player).muted === true;
-}));
-check("PC full screen: leaving it closes Home Assistant's window", await card((c) => {
-  c._closeHaFullscreen();
-  return window.__closed === true && !document.querySelector("ha-more-info-dialog") && !c._hafs;
+  HTMLElement.prototype.requestFullscreen = orig;
+  window.removeEventListener("hass-more-info", on);
+  await new Promise((r) => setTimeout(r, 300));
+  return asked === body && !opened && !c._fsVideo && c._video(c._player).controls === false;
 }));
 
 // iPhone: the phone's own player

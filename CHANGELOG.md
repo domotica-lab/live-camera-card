@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.9
+
+- Tutto schermo su PC: ora mostra la card stessa, ingrandita a tutto lo schermo. Si vedono solo la telecamera selezionata, il nome, il LIVE e i pulsanti (foto, audio, uscita), senza miniature. Non si apre più nessuna finestra di Home Assistant e non c'è una nuova connessione alla telecamera.
+- iPhone: invariato, si apre il lettore nativo del telefono.
+
 ## 1.7.8
 
 - Tutto schermo su PC: ora è davvero quello di Home Assistant. Il pulsante apre la finestra della telecamera di Home Assistant (come dall'integrazione) e mette subito a tutto schermo il suo video, con "Live", audio e comandi originali. Uscendo dal tutto schermo la finestra si chiude e torni alla card.

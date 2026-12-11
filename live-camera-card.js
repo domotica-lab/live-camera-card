@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.8";
+const VERSION = "1.7.9";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -562,10 +562,9 @@ class LiveCameraCard extends HTMLElement {
     this._checkEditing();
     document.addEventListener("visibilitychange", this._onVisibility);
     this._onFullscreen = () => {
-      if (!document.fullscreenElement) this._closeHaFullscreen();
       const v = this._video(this._player);
       // The video's own controls are for its full screen only.
-      this._fsVideo = document.fullscreenElement && !this._hafs ? v : null;
+      this._fsVideo = document.fullscreenElement && this._fsVideo === v ? v : null;
       if (v && !document.fullscreenElement) v.controls = false;
       if (v) v.style.objectFit = document.fullscreenElement ? "contain" : "";
       this._resetZoom();
@@ -602,7 +601,6 @@ class LiveCameraCard extends HTMLElement {
     this._unwaitConnection();
     if (this._io) this._io.disconnect();
     clearInterval(this._tick);
-    this._hafsToken = (this._hafsToken || 0) + 1;
     clearInterval(this._dbgTimer);
     this._dbgTimer = null;
     this._visible = false;
@@ -1567,9 +1565,7 @@ class LiveCameraCard extends HTMLElement {
         const own = document.fullscreenElement && (document.fullscreenElement === v || this._fsVideo === v);
         if (v.controls && !own) v.controls = false;
         // Full screen: the browser's own sound button decides (and is kept after).
-        // Home Assistant's player full screen has the sound: this one keeps quiet.
-        if (this._hafs) v.muted = true;
-        else if (this._fsVideo === v && document.fullscreenElement) this._muted = v.muted;
+        if (this._fsVideo === v && document.fullscreenElement) this._muted = v.muted;
         else if (v.muted !== this._muted) v.muted = this._muted;
         // Full screen shows the whole picture (the player's own style crops it).
         const fit = document.fullscreenElement || this._coverFs ? "contain" : "";
@@ -1909,7 +1905,8 @@ class LiveCameraCard extends HTMLElement {
   }
 
   /**
-   * Full screen: only the camera on screen. On iPhone (no full screen for a
+   * Full screen: the card as it is (name, LIVE, buttons), only the selected
+   * camera, on the whole screen. On iPhone (no full screen for a
    * page) the video opens in the phone's own player.
    */
   _fullscreen() {
@@ -1918,71 +1915,13 @@ class LiveCameraCard extends HTMLElement {
     if (this._coverFs) return this._setCoverFs(false);
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
-    } else if (this._active && body.requestFullscreen && document.fullscreenEnabled !== false) {
-      this._haFullscreen(this._active);
+    } else if (body.requestFullscreen && document.fullscreenEnabled !== false) {
+      // PC / Android: the card itself, as it is, on the whole screen.
+      body.requestFullscreen().catch(() => this._videoFullscreen());
     } else {
       this._videoFullscreen();
     }
   }
-
-  /**
-   * PC / Android: exactly Home Assistant's own full screen. The camera's
-   * window opens (as from the integration) and its video goes full screen;
-   * leaving full screen closes the window again.
-   */
-  _haFullscreen(entity) {
-    this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entity }, bubbles: true, composed: true }));
-    const t0 = Date.now();
-    const token = (this._hafsToken = (this._hafsToken || 0) + 1);
-    const find = () => {
-      if (token !== this._hafsToken) return;
-      const dialog = this._deepFind(document.body, (n) => n.tagName === "HA-MORE-INFO-DIALOG", 12);
-      const v = dialog && this._deepFind(dialog, (n) => n.tagName === "VIDEO", 25);
-      if (v && v.requestFullscreen) {
-        this._hafs = dialog;
-        v.requestFullscreen().catch(() => {
-          // Too late for the browser: the camera's window stays open, its own button does it.
-          this._hafs = null;
-        });
-        return;
-      }
-      // The tap allows full screen for a few seconds only.
-      if (Date.now() - t0 < 4500) setTimeout(find, 100);
-    };
-    setTimeout(find, 50);
-  }
-
-  /** First node under root (through shadow roots) that matches. */
-  _deepFind(root, test, depth) {
-    const seen = new Set();
-    const walk = (node, d) => {
-      if (!node || d > depth || seen.has(node)) return null;
-      seen.add(node);
-      if (node !== root && test(node)) return node;
-      const kids = [...(node.children || []), ...(node.shadowRoot ? node.shadowRoot.children : [])];
-      for (const k of kids) {
-        const r = walk(k, d + 1);
-        if (r) return r;
-      }
-      return null;
-    };
-    return walk(root, 0);
-  }
-
-  /** Leaving full screen: the camera's window that we opened closes too. */
-  _closeHaFullscreen() {
-    const dialog = this._hafs;
-    this._hafs = null;
-    this._hafsToken = (this._hafsToken || 0) + 1;
-    if (dialog && typeof dialog.closeDialog === "function") {
-      try {
-        dialog.closeDialog();
-      } catch (e) {
-        /* already closed */
-      }
-    }
-  }
-
 
   /**
    * The browser's own full screen video, as Home Assistant's player does:
