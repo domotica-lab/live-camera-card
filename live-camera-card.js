@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.0";
+const VERSION = "1.7.1";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -338,6 +338,17 @@ const STYLE = `
   .body:fullscreen .strip .tile:first-child, .body.fs .strip .tile:first-child { margin-left: auto; }
   .body:fullscreen .strip .tile:last-child, .body.fs .strip .tile:last-child { margin-right: auto; }
   .body:fullscreen .strip .tile, .body.fs .strip .tile { flex: 0 0 clamp(150px, 24vw, 220px); border-radius: 8px; }
+  /* Phone upright: the video across the width, the cameras in a row right
+     under it (three in view, sideways scrolling for more), all in the middle
+     of the screen. */
+  @media (orientation: portrait) {
+    .body:fullscreen, .body.fs { justify-content: center; }
+    .body:fullscreen .viewer, .body.fs .viewer { flex: none; width: 100%; aspect-ratio: 16 / 9; }
+    .body:fullscreen .strip, .body.fs .strip { scroll-snap-type: x mandatory; }
+    .body:fullscreen .strip .tile, .body.fs .strip .tile {
+      flex: 0 0 calc((100% - 32px) / 3); scroll-snap-align: start;
+    }
+  }
   .viewer:fullscreen .still, .viewer:fullscreen .player video { object-fit: contain; }
 
   /* ---- camera grid: picture tiles, name and battery on the picture ---- */

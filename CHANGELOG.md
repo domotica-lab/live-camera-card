@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1
+
+- Tutto schermo con il telefono in verticale: il video occupa tutta la larghezza e le miniature stanno in una riga subito sotto (tre alla volta, si scorre di lato per le altre); il gruppo è al centro dello schermo. Prima il video restava piccolo in mezzo al nero e le miniature uscivano dallo schermo.
+
 ## 1.7.0
 
 - Rimossa la parte del movimento: niente più bordo e pallino arancioni sulla miniatura quando la telecamera rileva movimento, niente sensore di movimento cercato sul dispositivo, campo `motion` tolto dall'editor. Una riga `motion:` rimasta nello YAML viene ignorata (e tolta al primo salvataggio dall'editor).
