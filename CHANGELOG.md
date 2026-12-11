@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.4
+
+- Miniature: se l'ultima riga non è piena (es. 5 telecamere su 3 colonne), le sue miniature stanno al centro invece che a sinistra, con la stessa misura delle altre.
+
 ## 1.7.3
 
 - Tutto schermo su iPhone: torna ad aprire il video nel lettore nativo del telefono, come prima della 1.7.0. Sul PC (e dove la pagina può andare a tutto schermo) resta la sola telecamera selezionata.

@@ -349,6 +349,17 @@ check("upright full screen: only the selected camera, whole screen", await card(
 await card((c) => c.shadowRoot.querySelector(".full").click());
 await page.setViewportSize(vp);
 
+// A last row that isn't full sits in the middle
+await mount({ cameras: [...CAMS, "camera.tapo_sd_stream"], columns: 3, thumbnail_refresh: "photo" }, 1000);
+check("last row of thumbnails centred, same size as the others", await card((c) => {
+  const strip = c.shadowRoot.querySelector(".strip").getBoundingClientRect();
+  const t = [...c.shadowRoot.querySelectorAll(".strip .tile")].map((x) => x.getBoundingClientRect());
+  const last = t[3];
+  const mid = (last.left + last.right) / 2, smid = (strip.left + strip.right) / 2;
+  return t[0].top === t[2].top && last.top > t[0].top && Math.abs(mid - smid) < 1.5 && Math.abs(last.width - t[0].width) < 0.5 &&
+    Math.abs(t[0].left - strip.left) < 0.5 && Math.abs(t[2].right - strip.right) < 0.5;
+}));
+
 // Only the video, no thumbnails
 await page.evaluate(() => (window.OPENED = []));
 await mount({ cameras: CAMS, thumbnails: false, thumbnail_refresh: "live" }, 1500);

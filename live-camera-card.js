@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.3";
+const VERSION = "1.7.4";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -355,13 +355,18 @@ const STYLE = `
     font: 11px/1.4 monospace; background: rgba(0,0,0,.6); color: #9f9; user-select: text;
   }
   .dbg[hidden] { display: none; }
+  /* Rows of tiles; a last row that isn't full sits in the middle. */
   .strip {
-    display: grid; grid-template-columns: repeat(var(--lcc-columns, 2), minmax(0, 1fr));
-    gap: 10px; width: 100%; min-width: 0; box-sizing: border-box;
+    --lcc-gap: 10px;
+    display: flex; flex-wrap: wrap; justify-content: center;
+    gap: var(--lcc-gap); width: 100%; min-width: 0; box-sizing: border-box;
+  }
+  .strip:not(.row) > .tile {
+    flex: 0 0 calc((100% - (var(--lcc-columns, 2) - 1) * var(--lcc-gap)) / var(--lcc-columns, 2));
   }
   /* Many cameras: one row that scrolls sideways, three tiles in view. */
   .strip.row {
-    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    display: flex; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
   }
   .strip.row::-webkit-scrollbar { display: none; }
   .strip.row .tile { flex: 0 0 calc((100% - 20px) / 3); scroll-snap-align: start; }
@@ -429,7 +434,7 @@ const STYLE = `
   .cname .name { overflow: hidden; text-overflow: ellipsis; }
   .tbat { flex: none; font-size: 11px; gap: 2px; }
   .tbat ha-icon { --mdc-icon-size: 12px; color: #ffd54f; margin-left: -2px; }
-  :host([dense]) .strip { gap: 8px; }
+  :host([dense]) .strip { --lcc-gap: 8px; }
   :host([dense]) .caption { left: 5px; right: 5px; bottom: 5px; }
   :host([dense]) .cpill { height: 20px; padding: 0 7px; font-size: 11px; gap: 4px; }
   :host([dense]) .tbat { font-size: 10.5px; }
