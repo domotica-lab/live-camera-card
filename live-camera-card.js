@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.9";
+const VERSION = "1.7.10";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1537,6 +1537,38 @@ class LiveCameraCard extends HTMLElement {
   }
 
   /** Find the <video> inside the player (it may sit in nested shadow roots). */
+  /**
+   * Full screen: the player's own boxes (e.g. Home Assistant's) are only as
+   * tall as the video, which would sit at the top. Stretch them to the whole
+   * screen so the picture is centred; put them back afterwards.
+   */
+  _fillPlayer(v, on) {
+    const player = this.shadowRoot && this.shadowRoot.querySelector(".player");
+    if (on && this._filled && this._filled.v === v) return;
+    if (this._filled) {
+      for (const [n, h, w] of this._filled) {
+        n.style.height = h;
+        n.style.width = w;
+      }
+      this._filled = null;
+    }
+    if (!on || !v || !player) return;
+    const list = [];
+    let n = v;
+    for (let i = 0; n && n !== player && i < 30; i++) {
+      if (n.nodeType === 1) list.push(n);
+      n = n.parentNode;
+      if (n && n.nodeType === 11) n = n.host;
+    }
+    if (n !== player) return;
+    this._filled = list.map((e) => [e, e.style.height, e.style.width]);
+    this._filled.v = v;
+    for (const e of list) {
+      e.style.height = "100%";
+      if (e === v) e.style.width = "100%";
+    }
+  }
+
   _video(el) {
     const seen = new Set();
     const walk = (node, depth) => {
@@ -1570,6 +1602,7 @@ class LiveCameraCard extends HTMLElement {
         // Full screen shows the whole picture (the player's own style crops it).
         const fit = document.fullscreenElement || this._coverFs ? "contain" : "";
         if (v.style.objectFit !== fit) v.style.objectFit = fit;
+        this._fillPlayer(v, !!fit);
         playing = v.readyState >= 2 && !v.paused;
         if (v.currentTime !== this._lastTime) {
           this._lastTime = v.currentTime;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.10
+
+- Tutto schermo: il video ora è centrato. Con il lettore di Home Assistant restava attaccato in alto, con una banda nera sotto.
+
 ## 1.7.9
 
 - Tutto schermo su PC: ora mostra la card stessa, ingrandita a tutto lo schermo. Si vedono solo la telecamera selezionata, il nome, il LIVE e i pulsanti (foto, audio, uscita), senza miniature. Non si apre più nessuna finestra di Home Assistant e non c'è una nuova connessione alla telecamera.
