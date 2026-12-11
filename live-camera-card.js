@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.10";
+const VERSION = "1.7.11";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -331,6 +331,7 @@ const STYLE = `
   }
   .body:fullscreen .still, .body:fullscreen .player video,
   .body.fs .still, .body.fs .player video { object-fit: contain; }
+  .body:fullscreen .player, .body.fs .player { --video-max-height: 100%; }
   .body:fullscreen .strip, .body.fs .strip, .body:fullscreen .dbg, .body.fs .dbg { display: none !important; }
   .viewer:fullscreen .still, .viewer:fullscreen .player video { object-fit: contain; }
 
@@ -1546,9 +1547,10 @@ class LiveCameraCard extends HTMLElement {
     const player = this.shadowRoot && this.shadowRoot.querySelector(".player");
     if (on && this._filled && this._filled.v === v) return;
     if (this._filled) {
-      for (const [n, h, w] of this._filled) {
+      for (const [n, h, w, m] of this._filled) {
         n.style.height = h;
         n.style.width = w;
+        n.style.maxHeight = m;
       }
       this._filled = null;
     }
@@ -1561,10 +1563,12 @@ class LiveCameraCard extends HTMLElement {
       if (n && n.nodeType === 11) n = n.host;
     }
     if (n !== player) return;
-    this._filled = list.map((e) => [e, e.style.height, e.style.width]);
+    this._filled = list.map((e) => [e, e.style.height, e.style.width, e.style.maxHeight]);
     this._filled.v = v;
     for (const e of list) {
       e.style.height = "100%";
+      // Home Assistant's player keeps its video under "screen minus 97 px".
+      e.style.maxHeight = "none";
       if (e === v) e.style.width = "100%";
     }
   }

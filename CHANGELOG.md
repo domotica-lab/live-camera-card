@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.11
+
+- Tutto schermo: il video ora è davvero centrato. Il lettore di Home Assistant limita l'altezza del suo video a "schermo meno 97 pixel" (lo spazio della sua finestra), e questo lasciava una banda nera sotto. A tutto schermo la card ora toglie quel limite.
+
 ## 1.7.10
 
 - Tutto schermo: il video ora è centrato. Con il lettore di Home Assistant restava attaccato in alto, con una banda nera sotto.
