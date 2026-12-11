@@ -300,21 +300,33 @@ await sleep(1500);
 check("stream not found: switching still works", await card((c) => c._active === "camera.giardino" && c.shadowRoot.querySelector(".tag").textContent === "Live"));
 await page.evaluate(() => { window.NOTFOUND = false; });
 
-// PC: the browser's own full screen video, with its own controls (like Home Assistant's player)
+// PC: Home Assistant's own camera player, full screen
+await page.evaluate(() => {
+  if (!customElements.get("ha-camera-stream")) customElements.define("ha-camera-stream", class extends HTMLElement {});
+});
 await mount({ cameras: CAMS }, 1500);
-check("PC full screen: the browser's own video player with its controls", await card((c) => {
-  const v = c._video(c._player);
-  let asked = false;
-  v.requestFullscreen = () => { asked = true; return new Promise(() => {}); };
+check("PC full screen: Home Assistant's own player, with controls and sound", await card(async (c) => {
+  let asked = null;
+  const orig = HTMLElement.prototype.requestFullscreen;
+  HTMLElement.prototype.requestFullscreen = function () { asked = this; return Promise.resolve(); };
   c.shadowRoot.querySelector(".full").click();
-  return asked && v.controls === true && !c._coverFs;
+  HTMLElement.prototype.requestFullscreen = orig;
+  await new Promise((r) => setTimeout(r, 300));
+  const cs = c._hafs && c._hafs.querySelector("ha-camera-stream");
+  return asked === c._hafs && !!cs && cs.controls === true && cs.muted === false && cs.stateObj.entity_id === c._active;
 }));
+check("PC full screen: the card's own video keeps quiet meanwhile", await card(async (c) => {
+  await new Promise((r) => setTimeout(r, 1200));
+  return c._video(c._player).muted === true;
+}));
+await card((c) => { c._closeHaFullscreen(); });
 
 // iPhone: the phone's own player
 await mount({ cameras: CAMS }, 1500);
 check("iPhone full screen: the phone's own player", await card((c) => {
   const v = c._video(c._player);
   v.requestFullscreen = undefined;
+  c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
   let native = false;
   v.webkitEnterFullscreen = () => { native = true; };
   c.shadowRoot.querySelector(".full").click();
@@ -327,6 +339,7 @@ await page.setViewportSize({ width: 1200, height: 800 });
 await mount({ cameras: CAMS }, 1500);
 await card((c) => {
   c._video(c._player).requestFullscreen = undefined;
+  c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
   c.shadowRoot.querySelector(".full").click();
 });
 await sleep(300);
@@ -349,6 +362,7 @@ await page.setViewportSize({ width: 390, height: 844 });
 await mount({ cameras: CAMS }, 1500);
 await card((c) => {
   c._video(c._player).requestFullscreen = undefined;
+  c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
   c.shadowRoot.querySelector(".full").click();
 });
 await sleep(300);

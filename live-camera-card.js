@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.6";
+const VERSION = "1.7.7";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -333,6 +333,13 @@ const STYLE = `
   .body.fs .still, .body.fs .player video { object-fit: contain; }
   .body:fullscreen .strip, .body.fs .strip, .body:fullscreen .dbg, .body.fs .dbg { display: none !important; }
   .viewer:fullscreen .still, .viewer:fullscreen .player video { object-fit: contain; }
+  /* Home Assistant's own player, full screen. */
+  .hafs { display: none; }
+  .hafs:fullscreen {
+    display: flex; align-items: center; justify-content: center; background: #000;
+    --video-max-height: 100vh;
+  }
+  .hafs:fullscreen ha-camera-stream { width: 100%; max-height: 100vh; }
 
   /* ---- camera grid: picture tiles, name and battery on the picture ---- */
   .bat { font-variant-numeric: tabular-nums; }
@@ -497,6 +504,8 @@ class LiveCameraCard extends HTMLElement {
     this._hass = hass;
     if (this._player) this._player.hass = hass;
     for (const el of Object.values(this._minis)) el.hass = hass;
+    const hcs = this._hafs && this._hafs.querySelector("ha-camera-stream");
+    if (hcs) hcs.hass = hass;
     if (!old) return this._render();
     if (!this._built) {
       // Nothing to show: rebuild only once a camera appears.
@@ -562,9 +571,10 @@ class LiveCameraCard extends HTMLElement {
     this._checkEditing();
     document.addEventListener("visibilitychange", this._onVisibility);
     this._onFullscreen = () => {
+      if (!document.fullscreenElement) this._closeHaFullscreen();
       const v = this._video(this._player);
       // The video's own controls are for its full screen only.
-      this._fsVideo = document.fullscreenElement ? v : null;
+      this._fsVideo = document.fullscreenElement && !this._hafs ? v : null;
       if (v && !document.fullscreenElement) v.controls = false;
       if (v) v.style.objectFit = document.fullscreenElement ? "contain" : "";
       this._resetZoom();
@@ -601,6 +611,7 @@ class LiveCameraCard extends HTMLElement {
     this._unwaitConnection();
     if (this._io) this._io.disconnect();
     clearInterval(this._tick);
+    this._closeHaFullscreen();
     clearInterval(this._dbgTimer);
     this._dbgTimer = null;
     this._visible = false;
@@ -1565,7 +1576,9 @@ class LiveCameraCard extends HTMLElement {
         const own = document.fullscreenElement && (document.fullscreenElement === v || this._fsVideo === v);
         if (v.controls && !own) v.controls = false;
         // Full screen: the browser's own sound button decides (and is kept after).
-        if (this._fsVideo === v && document.fullscreenElement) this._muted = v.muted;
+        // Home Assistant's player full screen has the sound: this one keeps quiet.
+        if (this._hafs) v.muted = true;
+        else if (this._fsVideo === v && document.fullscreenElement) this._muted = v.muted;
         else if (v.muted !== this._muted) v.muted = this._muted;
         // Full screen shows the whole picture (the player's own style crops it).
         const fit = document.fullscreenElement || this._coverFs ? "contain" : "";
@@ -1914,9 +1927,60 @@ class LiveCameraCard extends HTMLElement {
     if (this._coverFs) return this._setCoverFs(false);
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {});
+    } else if (this._active && body.requestFullscreen && document.fullscreenEnabled !== false) {
+      this._haFullscreen(this._active);
     } else {
       this._videoFullscreen();
     }
+  }
+
+  /**
+   * PC / Android: Home Assistant's own camera player, full screen, exactly as
+   * from the camera's window (its live badge, sound, picture-in-picture).
+   * The card's own video keeps running underneath.
+   */
+  _haFullscreen(entity) {
+    const box = document.createElement("div");
+    box.className = "hafs";
+    this.shadowRoot.querySelector(".body").appendChild(box);
+    this._hafs = box;
+    // Asked straight away, while the tap still allows it.
+    box.requestFullscreen().catch(() => {
+      this._closeHaFullscreen();
+      this._videoFullscreen();
+    });
+    (async () => {
+      if (!customElements.get("ha-camera-stream")) {
+        // Home Assistant loads its player with its picture cards.
+        try {
+          const helpers = await window.loadCardHelpers();
+          await helpers.createCardElement({ type: "picture-entity", entity, camera_view: "live" });
+        } catch (e) {
+          /* below: wait for it anyway */
+        }
+        await Promise.race([customElements.whenDefined("ha-camera-stream"), new Promise((r) => setTimeout(r, 4000))]);
+      }
+      if (this._hafs !== box) return;
+      if (!customElements.get("ha-camera-stream")) {
+        // No Home Assistant player here: the card's own video instead.
+        this._closeHaFullscreen();
+        if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+        return this._videoFullscreen();
+      }
+      const cs = document.createElement("ha-camera-stream");
+      cs.hass = this._hass;
+      cs.stateObj = this._hass.states[entity];
+      cs.controls = true;
+      cs.muted = false;
+      cs.allowExoPlayer = true;
+      box.appendChild(cs);
+    })();
+  }
+
+  _closeHaFullscreen() {
+    const box = this._hafs;
+    this._hafs = null;
+    if (box) box.remove();
   }
 
   /**

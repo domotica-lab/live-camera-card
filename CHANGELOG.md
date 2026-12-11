@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.7
+
+- Tutto schermo sul PC (e Android): apre il lettore originale di Home Assistant della telecamera, lo stesso della finestra dell'integrazione (Live, volume, picture-in-picture), con l'audio. Il video della card resta sotto, muto, e riprende quando esci. Su iPhone resta il lettore del telefono.
+
 ## 1.7.6
 
 - Tutto schermo sul PC: compaiono i comandi del browser (Live, volume, picture-in-picture, uscita), che la card nascondeva, e l'audio parte acceso come nel lettore di Home Assistant. Il volume scelto a tutto schermo resta anche dopo.
