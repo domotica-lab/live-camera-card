@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.2
+
+- Tutto schermo: mostra solo la telecamera selezionata, senza miniature, sia sul PC sia sul telefono (in verticale e in orizzontale). Su iPhone la card copre lo schermo con il video e i suoi pulsanti, invece del lettore del telefono.
+
 ## 1.7.1
 
 - Tutto schermo con il telefono in verticale: il video occupa tutta la larghezza e le miniature stanno in una riga subito sotto (tre alla volta, si scorre di lato per le altre); il gruppo è al centro dello schermo. Prima il video restava piccolo in mezzo al nero e le miniature uscivano dallo schermo.

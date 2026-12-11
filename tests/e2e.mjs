@@ -313,32 +313,27 @@ check("iPhone full screen: the card covers the screen", await card((c) => {
   const r = c.shadowRoot.querySelector(".body").getBoundingClientRect();
   return c._coverFs && r.top <= 0 && r.left <= 0 && r.width >= innerWidth - 1 && r.height >= innerHeight - 1;
 }));
-check("full screen: thumbnails centred", await card((c) => {
-  const tiles = [...c.shadowRoot.querySelectorAll(".strip .tile")].map((t) => t.getBoundingClientRect());
-  const left = tiles[0].left, right = innerWidth - tiles[tiles.length - 1].right;
-  return left > 20 && Math.abs(left - right) < 4;
+check("full screen: only the selected camera, no thumbnails", await card((c) => {
+  const v = c.shadowRoot.querySelector(".viewer").getBoundingClientRect();
+  return getComputedStyle(c.shadowRoot.querySelector(".strip")).display === "none" && v.height >= innerHeight - 1 && v.width >= innerWidth - 1;
 }));
-await card((c) => c.shadowRoot.querySelectorAll(".tile")[1].click());
+await card((c) => c._play("camera.giardino"));
 await sleep(800);
-check("full screen: switching camera stays full screen", await card((c) => c._coverFs && c._active === "camera.giardino"));
+check("full screen: a reconnect or camera change stays full screen", await card((c) => c._coverFs && c._active === "camera.giardino"));
 await card((c) => c.shadowRoot.querySelector(".full").click());
 await sleep(200);
 check("full screen: the button closes it", await card((c) => !c._coverFs && !c.shadowRoot.querySelector(".body.fs")));
-// Phone upright: video across the width, the cameras in a sideways row under it, three in view
+// Phone upright: the selected camera alone, as wide as the screen
 await page.setViewportSize({ width: 390, height: 844 });
-await mount({ cameras: [...CAMS, "camera.tapo_sd_stream"] }, 1500);
+await mount({ cameras: CAMS }, 1500);
 await card((c) => {
   c.shadowRoot.querySelector(".body").requestFullscreen = undefined;
   c.shadowRoot.querySelector(".full").click();
 });
 await sleep(300);
-check("upright full screen: video across, three cameras in a row under it, the rest scrolls", await card((c) => {
+check("upright full screen: only the selected camera, whole screen", await card((c) => {
   const v = c.shadowRoot.querySelector(".viewer").getBoundingClientRect();
-  const strip = c.shadowRoot.querySelector(".strip");
-  const t = [...strip.querySelectorAll(".tile")].map((x) => x.getBoundingClientRect());
-  const inView = t.filter((r) => r.left >= 0 && r.right <= innerWidth + 0.5);
-  return v.width >= innerWidth - 1 && t.every((r) => Math.abs(r.top - t[0].top) < 1 && r.top >= v.bottom - 1) &&
-    inView.length === 3 && strip.scrollWidth > strip.clientWidth;
+  return getComputedStyle(c.shadowRoot.querySelector(".strip")).display === "none" && v.width >= innerWidth - 1 && v.height >= innerHeight - 1;
 }));
 await card((c) => c.shadowRoot.querySelector(".full").click());
 await page.setViewportSize(vp);

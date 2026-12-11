@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.1";
+const VERSION = "1.7.2";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -318,8 +318,8 @@ const STYLE = `
   .pbtn.left { left: 2px; top: 37px; }
   .pbtn.right { right: 2px; top: 37px; }
   .viewer:fullscreen { border-radius: 0; background: #000; }
-  /* Full screen: the video on top, every camera in a row below it. Where a
-     page can't go full screen (iPhone), the card covers the screen instead. */
+  /* Full screen: only the camera on screen, the whole picture. Where a page
+     can't go full screen (iPhone), the card covers the screen instead. */
   .body:fullscreen, .body.fs { background: #000; padding: 0 !important; gap: 0; height: 100%; }
   .body.fs {
     position: fixed; inset: 0; z-index: 9999; height: auto;
@@ -331,24 +331,7 @@ const STYLE = `
   }
   .body:fullscreen .still, .body:fullscreen .player video,
   .body.fs .still, .body.fs .player video { object-fit: contain; }
-  .body:fullscreen .strip, .body.fs .strip {
-    display: flex; flex: none; gap: 8px; padding: 8px; overflow-x: auto; scrollbar-width: none;
-  }
-  /* Centred, and still scrollable from the first one when they don't fit. */
-  .body:fullscreen .strip .tile:first-child, .body.fs .strip .tile:first-child { margin-left: auto; }
-  .body:fullscreen .strip .tile:last-child, .body.fs .strip .tile:last-child { margin-right: auto; }
-  .body:fullscreen .strip .tile, .body.fs .strip .tile { flex: 0 0 clamp(150px, 24vw, 220px); border-radius: 8px; }
-  /* Phone upright: the video across the width, the cameras in a row right
-     under it (three in view, sideways scrolling for more), all in the middle
-     of the screen. */
-  @media (orientation: portrait) {
-    .body:fullscreen, .body.fs { justify-content: center; }
-    .body:fullscreen .viewer, .body.fs .viewer { flex: none; width: 100%; aspect-ratio: 16 / 9; }
-    .body:fullscreen .strip, .body.fs .strip { scroll-snap-type: x mandatory; }
-    .body:fullscreen .strip .tile, .body.fs .strip .tile {
-      flex: 0 0 calc((100% - 32px) / 3); scroll-snap-align: start;
-    }
-  }
+  .body:fullscreen .strip, .body.fs .strip, .body:fullscreen .dbg, .body.fs .dbg { display: none !important; }
   .viewer:fullscreen .still, .viewer:fullscreen .player video { object-fit: contain; }
 
   /* ---- camera grid: picture tiles, name and battery on the picture ---- */
@@ -380,7 +363,7 @@ const STYLE = `
   .strip.row {
     display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
   }
-  .strip.row::-webkit-scrollbar, .body:fullscreen .strip::-webkit-scrollbar, .body.fs .strip::-webkit-scrollbar { display: none; }
+  .strip.row::-webkit-scrollbar { display: none; }
   .strip.row .tile { flex: 0 0 calc((100% - 20px) / 3); scroll-snap-align: start; }
   /* Same shape as the live view: the corner scales down with the tile. */
   .tile {
