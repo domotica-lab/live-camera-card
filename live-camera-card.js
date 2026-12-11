@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.5";
+const VERSION = "1.7.6";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1233,7 +1233,8 @@ class LiveCameraCard extends HTMLElement {
         // made it reconnect. The card already stops hidden videos itself.
         intersection: 0,
         style:
-          "video {object-fit: cover; pointer-events: none;} video::-webkit-media-controls {display: none !important;}" +
+          "video {object-fit: cover; pointer-events: none;} video:fullscreen {pointer-events: auto;}" +
+          " video:not([controls])::-webkit-media-controls {display: none !important;}" +
           " .mode, .status, .controls, .header {display: none !important;}" +
           " ha-card {border-radius: 0 !important; box-shadow: none !important; border: none !important;" +
           " background: none !important;}",
@@ -1508,7 +1509,7 @@ class LiveCameraCard extends HTMLElement {
         intersection: 0,
         // Hide WebRTC Camera's own UI: the card's toolbar is the only one.
         style:
-          "video {object-fit: cover;} video::-webkit-media-controls {display: none !important;}" +
+          "video {object-fit: cover;} video:not([controls])::-webkit-media-controls {display: none !important;}" +
           " .mode, .status, .controls, .header {display: none !important;}" +
           " ha-card {border-radius: 0 !important; box-shadow: none !important; border: none !important;" +
           " background: none !important;}",
@@ -1563,7 +1564,9 @@ class LiveCameraCard extends HTMLElement {
         // The player may turn its native controls back on (e.g. on reconnect).
         const own = document.fullscreenElement && (document.fullscreenElement === v || this._fsVideo === v);
         if (v.controls && !own) v.controls = false;
-        if (v.muted !== this._muted) v.muted = this._muted;
+        // Full screen: the browser's own sound button decides (and is kept after).
+        if (this._fsVideo === v && document.fullscreenElement) this._muted = v.muted;
+        else if (v.muted !== this._muted) v.muted = this._muted;
         // Full screen shows the whole picture (the player's own style crops it).
         const fit = document.fullscreenElement || this._coverFs ? "contain" : "";
         if (v.style.objectFit !== fit) v.style.objectFit = fit;
@@ -1926,6 +1929,9 @@ class LiveCameraCard extends HTMLElement {
     if (v && v.requestFullscreen && document.fullscreenEnabled !== false) {
       this._fsVideo = v;
       v.controls = true;
+      // Like Home Assistant's player: with sound (a tap allows it).
+      v.muted = false;
+      this._muted = false;
       v.requestFullscreen().catch(() => {
         this._fsVideo = null;
         v.controls = false;

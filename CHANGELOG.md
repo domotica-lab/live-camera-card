@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.6
+
+- Tutto schermo sul PC: compaiono i comandi del browser (Live, volume, picture-in-picture, uscita), che la card nascondeva, e l'audio parte acceso come nel lettore di Home Assistant. Il volume scelto a tutto schermo resta anche dopo.
+
 ## 1.7.5
 
 - Tutto schermo sul PC: apre il video nel lettore del browser, come fa Home Assistant (stessi pulsanti: audio, picture-in-picture, uscita), invece della vista della card. Su iPhone resta il lettore del telefono. Uscendo, la card torna com'era e il video continua.
