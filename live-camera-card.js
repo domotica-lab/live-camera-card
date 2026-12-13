@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.11";
+const VERSION = "1.7.12";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1187,6 +1187,10 @@ class LiveCameraCard extends HTMLElement {
           el._lccProgress = now;
         }
         // Running as soon as there is a picture, even a still one.
+        // Home Assistant's player sizes its video by itself (as tall as the
+        // picture, letterboxed, round corners): stretch it over the whole
+        // tile, or the picture below shows around it.
+        if (el.tagName !== "WEBRTC-CAMERA" && el._lccFilled !== v && this._pin(v, el)) el._lccFilled = v;
         if (playing && v.videoWidth > 0 && !el._lccOk) {
           el._lccOk = true;
           el._lccProgress = now;
@@ -1539,6 +1543,63 @@ class LiveCameraCard extends HTMLElement {
 
   /** Find the <video> inside the player (it may sit in nested shadow roots). */
   /**
+   * Pin the video to root's edges, whatever boxes the player puts around it
+   * (padding, its own size, round corners): those boxes stop being what the
+   * video is placed in, so it covers root exactly.
+   */
+  _pin(v, root) {
+    const list = [];
+    const up = (x) => {
+      const p = x.parentNode;
+      return p && p.nodeType === 11 ? p.host : p;
+    };
+    let n = up(v);
+    for (let i = 0; n && n !== root && i < 30; i++) {
+      list.push(n);
+      n = up(n);
+    }
+    if (n !== root) return false;
+    for (const e of list) {
+      e.style.position = "static";
+      e.style.transform = "none";
+      e.style.contain = "none";
+      e.style.filter = "none";
+    }
+    Object.assign(v.style, {
+      position: "absolute", inset: "0", top: "0", left: "0", width: "100%", height: "100%",
+      maxHeight: "none", maxWidth: "none", objectFit: "cover", borderRadius: "0", margin: "0",
+    });
+    return true;
+  }
+
+  /**
+   * Stretch every box from the video up to root (through the player's own
+   * shadow roots) over the whole of root. Returns the boxes with their old
+   * sizes, or null when the video isn't inside root.
+   */
+  _stretch(v, root, fit) {
+    const list = [];
+    let n = v;
+    for (let i = 0; n && n !== root && i < 30; i++) {
+      if (n.nodeType === 1) list.push(n);
+      n = n.parentNode;
+      if (n && n.nodeType === 11) n = n.host;
+    }
+    if (n !== root) return null;
+    const old = list.map((e) => [e, e.style.height, e.style.width, e.style.maxHeight, e.style.borderRadius]);
+    for (const e of list) {
+      e.style.height = "100%";
+      e.style.maxHeight = "none";
+      e.style.borderRadius = "0";
+      if (e === v) {
+        e.style.width = "100%";
+        if (fit) e.style.objectFit = fit;
+      }
+    }
+    return old;
+  }
+
+  /**
    * Full screen: the player's own boxes (e.g. Home Assistant's) are only as
    * tall as the video, which would sit at the top. Stretch them to the whole
    * screen so the picture is centred; put them back afterwards.
@@ -1547,30 +1608,17 @@ class LiveCameraCard extends HTMLElement {
     const player = this.shadowRoot && this.shadowRoot.querySelector(".player");
     if (on && this._filled && this._filled.v === v) return;
     if (this._filled) {
-      for (const [n, h, w, m] of this._filled) {
+      for (const [n, h, w, m, r] of this._filled) {
         n.style.height = h;
         n.style.width = w;
         n.style.maxHeight = m;
+        n.style.borderRadius = r;
       }
       this._filled = null;
     }
     if (!on || !v || !player) return;
-    const list = [];
-    let n = v;
-    for (let i = 0; n && n !== player && i < 30; i++) {
-      if (n.nodeType === 1) list.push(n);
-      n = n.parentNode;
-      if (n && n.nodeType === 11) n = n.host;
-    }
-    if (n !== player) return;
-    this._filled = list.map((e) => [e, e.style.height, e.style.width, e.style.maxHeight]);
-    this._filled.v = v;
-    for (const e of list) {
-      e.style.height = "100%";
-      // Home Assistant's player keeps its video under "screen minus 97 px".
-      e.style.maxHeight = "none";
-      if (e === v) e.style.width = "100%";
-    }
+    this._filled = this._stretch(v, player);
+    if (this._filled) this._filled.v = v;
   }
 
   _video(el) {

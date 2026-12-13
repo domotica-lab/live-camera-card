@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.12
+
+- Miniature (soprattutto da cellulare): non si vedono più due immagini sovrapposte. Il video del lettore di Home Assistant non copriva tutta la miniatura (aveva un suo margine e i suoi angoli), e sotto spuntava la foto ferma. Ora il video è agganciato ai bordi della miniatura, anche dopo un cambio di telecamera.
+
 ## 1.7.11
 
 - Tutto schermo: il video ora è davvero centrato. Il lettore di Home Assistant limita l'altezza del suo video a "schermo meno 97 pixel" (lo spazio della sua finestra), e questo lasciava una banda nera sotto. A tutto schermo la card ora toglie quel limite.
