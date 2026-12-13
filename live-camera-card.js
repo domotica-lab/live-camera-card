@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.14";
+const VERSION = "1.7.15";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1243,7 +1243,10 @@ class LiveCameraCard extends HTMLElement {
         mode: this._config.mode || "webrtc,mse",
         media: audio ? "video,audio" : "video",
         muted: true,
-        ui: false,
+        // WebRTC Camera keeps the phone's own controls on its video when its
+        // UI is off (an iPhone then shows its pause button on the picture).
+        // With its UI on it turns them off; the card hides that UI instead.
+        ui: true,
         background: false,
         // WebRTC Camera's own zoom would act together with the card's
         // (every gesture applied twice): the card's zoom is the only one.
@@ -1256,7 +1259,7 @@ class LiveCameraCard extends HTMLElement {
           "video {object-fit: cover; pointer-events: none;} video:fullscreen {pointer-events: auto;}" +
           " video:not([controls])::-webkit-media-controls {display: none !important;}" +
           " video::-webkit-media-controls-start-playback-button {display: none !important;}" +
-          " .mode, .status, .controls, .header {display: none !important;}" +
+          " .mode, .status, .controls, .header, .ui {display: none !important;}" +
           " ha-card {border-radius: 0 !important; box-shadow: none !important; border: none !important;" +
           " background: none !important;}",
       });
@@ -1526,7 +1529,10 @@ class LiveCameraCard extends HTMLElement {
         mode: this._config.mode || "webrtc,mse",
         media: this._talking ? "video,audio,microphone" : "video,audio",
         muted: this._muted,
-        ui: false,
+        // WebRTC Camera keeps the phone's own controls on its video when its
+        // UI is off (an iPhone then shows its pause button on the picture).
+        // With its UI on it turns them off; the card hides that UI instead.
+        ui: true,
         background: false,
         // WebRTC Camera's own zoom would act together with the card's
         // (every gesture applied twice): the card's zoom is the only one.
@@ -1538,7 +1544,7 @@ class LiveCameraCard extends HTMLElement {
         // Hide WebRTC Camera's own UI: the card's toolbar is the only one.
         style:
           "video {object-fit: cover;} video:not([controls])::-webkit-media-controls {display: none !important;}" +
-          " .mode, .status, .controls, .header {display: none !important;}" +
+          " .mode, .status, .controls, .header, .ui {display: none !important;}" +
           " ha-card {border-radius: 0 !important; box-shadow: none !important; border: none !important;" +
           " background: none !important;}",
       });

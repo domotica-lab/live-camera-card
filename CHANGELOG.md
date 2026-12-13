@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.15
+
+- Miniature su iPhone: niente più pulsante di pausa sulle immagini. La causa era WebRTC Camera: con la sua interfaccia spenta lascia accesi apposta i comandi del lettore del telefono, e li riaccende a ogni ricollegamento. Ora la card accende l'interfaccia di WebRTC Camera (che spegne quei comandi da sola) e la nasconde, visto che la card ha già i suoi pulsanti. Vale anche per il video grande.
+
 ## 1.7.14
 
 - Miniature: non compare più il pulsante play/pausa del telefono. Se il lettore accende i suoi comandi sulla miniatura la card li spegne, e se il telefono mette in pausa una miniatura da solo la card la fa ripartire.

@@ -214,6 +214,9 @@ check("tapping a Tapo thumbnail: live at once, no new connection", await card((c
   c.shadowRoot.querySelector(".tag").textContent === "Live") && (await page.evaluate(() => window.OPENED)).length === 0);
 
 // The phone's own play/pause button never shows on a thumbnail
+check("WebRTC Camera with its UI on (it then turns the phone's controls off), hidden", await card((c) =>
+  Object.values(c._minis).every((el) => el.c && el.c.ui === true && /\.ui[ ,{]/.test(el.c.style)) &&
+  c._player.c && c._player.c.ui === true));
 await card((c) => {
   for (const el of Object.values(c._minis)) {
     const v = c._video(el);
