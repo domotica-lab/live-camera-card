@@ -213,6 +213,18 @@ await sleep(300);
 check("tapping a Tapo thumbnail: live at once, no new connection", await card((c) => c._active === "camera.tapo_hd_stream" &&
   c.shadowRoot.querySelector(".tag").textContent === "Live") && (await page.evaluate(() => window.OPENED)).length === 0);
 
+// The phone's own play/pause button never shows on a thumbnail
+await card((c) => {
+  for (const el of Object.values(c._minis)) {
+    const v = c._video(el);
+    v.controls = true;
+    v.pause();
+  }
+});
+await sleep(1600);
+check("thumbnail: no play/pause button, a paused one plays again", await card((c) =>
+  Object.values(c._minis).every((el) => { const v = c._video(el); return v && !v.controls && !v.paused; })));
+
 // A live thumbnail that never starts goes back to the snapshot, without Safari's "?"
 await page.evaluate(() => (window.DEAD = ["tapo_hd_stream"]));
 await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2500);

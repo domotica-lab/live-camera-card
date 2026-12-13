@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.13";
+const VERSION = "1.7.14";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1181,6 +1181,14 @@ class LiveCameraCard extends HTMLElement {
         const poster = v.getAttribute("poster");
         if (poster && poster.startsWith("data:image/png")) v.setAttribute("poster", BLANK);
         if (!v.muted) v.muted = true;
+        // The phone's own play/pause button must never show on a thumbnail:
+        // no controls, and a video the phone paused by itself plays again.
+        if (v.controls && document.fullscreenElement !== v) v.controls = false;
+        if (v.paused && v.readyState >= 2 && this._visible !== false && document.visibilityState === "visible" &&
+            now - (el._lccReplay || 0) > 3000) {
+          el._lccReplay = now;
+          v.play().catch(() => {});
+        }
         const playing = v.readyState >= 2 && !v.paused;
         // When it last showed a new picture: tapped, the big video is LIVE at
         // once only if the thumbnail really moves.
@@ -1247,6 +1255,7 @@ class LiveCameraCard extends HTMLElement {
         style:
           "video {object-fit: cover; pointer-events: none;} video:fullscreen {pointer-events: auto;}" +
           " video:not([controls])::-webkit-media-controls {display: none !important;}" +
+          " video::-webkit-media-controls-start-playback-button {display: none !important;}" +
           " .mode, .status, .controls, .header {display: none !important;}" +
           " ha-card {border-radius: 0 !important; box-shadow: none !important; border: none !important;" +
           " background: none !important;}",

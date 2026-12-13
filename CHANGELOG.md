@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.14
+
+- Miniature: non compare più il pulsante play/pausa del telefono. Se il lettore accende i suoi comandi sulla miniatura la card li spegne, e se il telefono mette in pausa una miniatura da solo la card la fa ripartire.
+
 ## 1.7.13
 
 - LIVE compare solo quando il video si muove davvero. Alcune telecamere (per esempio le Reolink) mandano subito una prima immagine ma fanno partire il video qualche secondo dopo: prima la card scriveva già LIVE con l'immagine ferma, ora scrive "Collegamento…" finché il video non parte.
