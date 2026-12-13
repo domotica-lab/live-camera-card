@@ -46,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.7.12";
+const VERSION = "1.7.13";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1182,6 +1182,13 @@ class LiveCameraCard extends HTMLElement {
         if (poster && poster.startsWith("data:image/png")) v.setAttribute("poster", BLANK);
         if (!v.muted) v.muted = true;
         const playing = v.readyState >= 2 && !v.paused;
+        // When it last showed a new picture: tapped, the big video is LIVE at
+        // once only if the thumbnail really moves.
+        const f = this._shownFrames(v);
+        if (f !== null && f !== el._lccFrames) {
+          el._lccFrames = f;
+          el._lccFrameAt = now;
+        }
         if (playing && v.currentTime !== el._lccTime) {
           el._lccTime = v.currentTime;
           el._lccProgress = now;
@@ -1293,7 +1300,7 @@ class LiveCameraCard extends HTMLElement {
       ? this._connWait
         ? "loading"
         : "stopped"
-      : this._playing && !this._stalled
+      : this._playing && !this._stalled && this._moving
       ? "playing"
       : "loading";
     viewer.classList.remove("playing", "loading", "stopped");
@@ -1305,7 +1312,8 @@ class LiveCameraCard extends HTMLElement {
     if (pb.innerHTML !== pbat) pb.innerHTML = pbat;
     const tag = root.querySelector(".tag");
     const status = this._status(cam);
-    const previewing = state === "loading" && !!this._previewEl && !this._stalled;
+    // The live thumbnail shown while the big video connects: LIVE only if it moves.
+    const previewing = state === "loading" && !!this._previewEl && !this._stalled && !!this._pvMoving;
     tag.className = `tag glass ${state === "playing" || previewing ? "live" : ""}`;
     tag.textContent =
       state === "playing" || previewing
@@ -1464,6 +1472,12 @@ class LiveCameraCard extends HTMLElement {
     this._playing = false;
     this._stalled = false;
     this._everPlayed = false;
+    this._moving = false;
+    this._pvMoving = false;
+    this._wasMoving = false;
+    this._frames0 = undefined;
+    this._pvTime = undefined;
+    this._pvAt = 0;
     this._startedAt = Date.now();
     this._lastProgress = Date.now();
     this._lastTime = -1;
@@ -1621,6 +1635,24 @@ class LiveCameraCard extends HTMLElement {
     if (this._filled) this._filled.v = v;
   }
 
+  /**
+   * Pictures the video has really shown so far (null where the browser can't
+   * tell). A live stream's clock runs on even when no new picture arrives.
+   */
+  _shownFrames(v) {
+    if (!v || typeof v.requestVideoFrameCallback !== "function") return null;
+    if (!v._lccRvfc) {
+      v._lccRvfc = true;
+      v._lccFrames = 0;
+      const count = () => {
+        v._lccFrames++;
+        v.requestVideoFrameCallback(count);
+      };
+      v.requestVideoFrameCallback(count);
+    }
+    return v._lccFrames;
+  }
+
   _video(el) {
     const seen = new Set();
     const walk = (node, depth) => {
@@ -1656,6 +1688,15 @@ class LiveCameraCard extends HTMLElement {
         if (v.style.objectFit !== fit) v.style.objectFit = fit;
         this._fillPlayer(v, !!fit);
         playing = v.readyState >= 2 && !v.paused;
+        // LIVE only once the picture really moves: the first frame often
+        // comes seconds before the video runs (e.g. Reolink cameras).
+        const frames = this._shownFrames(v);
+        if (this._everPlayed && !this._moving) {
+          if (frames !== null) {
+            if (this._frames0 === undefined) this._frames0 = frames;
+            else if (frames > this._frames0) this._moving = true;
+          } else if (v.currentTime !== this._lastTime && this._lastTime >= 0) this._moving = true;
+        }
         if (v.currentTime !== this._lastTime) {
           this._lastTime = v.currentTime;
           this._lastProgress = now;
@@ -1675,6 +1716,17 @@ class LiveCameraCard extends HTMLElement {
       // Froze again right after reopening twice: the camera is sending a still
       // picture on purpose (some do, e.g. with privacy on). Keep showing it.
       const still = (this._freezes || 0) >= 2;
+      // A camera that sends a still picture on purpose: that is its live view.
+      if (still && playing) this._moving = true;
+      const pv = this._previewEl && this._video(this._previewEl);
+      let pvMoving = false;
+      if (pv) {
+        const f = this._shownFrames(pv);
+        const mark = f !== null ? f : pv.currentTime;
+        if (this._pvTime !== undefined && mark !== this._pvTime) this._pvAt = now;
+        this._pvTime = mark;
+        pvMoving = now - (this._pvAt || 0) < 1500;
+      }
       if (still && playing) this._lastProgress = now;
       const idle = now - this._lastProgress;
       if (this._everPlayed && idle > 8000) {
@@ -1704,13 +1756,16 @@ class LiveCameraCard extends HTMLElement {
       }
       const stalled = this._everPlayed && idle > 3000;
       if (playing && this._everPlayed) this._reconnecting = false;
-      if (playing !== this._playing || stalled !== this._stalled) {
+      const moving = !!this._moving;
+      if (playing !== this._playing || stalled !== this._stalled || moving !== this._wasMoving || pvMoving !== this._pvMoving) {
         this._playing = playing;
         this._stalled = stalled;
+        this._wasMoving = moving;
+        this._pvMoving = pvMoving;
         this._update();
       }
       if (playing && this._grabFrame(v, this._active, 2500)) this._update();
-      setTimeout(check, playing ? 1000 : 300);
+      setTimeout(check, playing && this._moving ? 1000 : 300);
     };
     check();
   }
@@ -2101,6 +2156,11 @@ class LiveCameraCard extends HTMLElement {
       _active: entity, _last: entity, _failed: null, _talking: false, _reconnecting: false,
       _padOpen: false, _playing: false, _stalled: false, _everPlayed: false, _attempts: 1, _freezes: 0,
       _startedAt: now, _lastProgress: now, _lastTime: -1,
+      // WebRTC Camera carries on when moved: LIVE at once if it moves.
+      // Home Assistant's own player starts again: LIVE once it moves again.
+      _moving: mini.tagName === "WEBRTC-CAMERA" &&
+        now - ((mini._lccFrameAt !== undefined ? mini._lccFrameAt : mini._lccProgress) || 0) < 2500,
+      _wasMoving: false, _frames0: undefined, _pvMoving: false, _pvTime: undefined, _pvAt: 0,
     });
     this._resetZoom();
     this._player = mini;

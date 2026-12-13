@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.13
+
+- LIVE compare solo quando il video si muove davvero. Alcune telecamere (per esempio le Reolink) mandano subito una prima immagine ma fanno partire il video qualche secondo dopo: prima la card scriveva già LIVE con l'immagine ferma, ora scrive "Collegamento…" finché il video non parte.
+- Toccando una miniatura con WebRTC Camera, LIVE resta immediato se la miniatura si muove; con il lettore di Home Assistant, che si ricollega, LIVE compare appena il video riparte.
+
 ## 1.7.12
 
 - Miniature (soprattutto da cellulare): non si vedono più due immagini sovrapposte. Il video del lettore di Home Assistant non copriva tutta la miniatura (aveva un suo margine e i suoi angoli), e sotto spuntava la foto ferma. Ora il video è agganciato ai bordi della miniatura, anche dopo un cambio di telecamera.
