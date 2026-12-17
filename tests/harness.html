@@ -62,7 +62,7 @@ customElements.define("webrtc-camera", class extends HTMLElement {
     }
     if (this.querySelector("video") || this.t) return;
     this.style.cssText = "display:block;position:absolute;inset:0";
-    const id = this.c.entity.split(".")[1];
+    const id = this.c.entity ? this.c.entity.split(".")[1] : this.c.url;
     window.OPENED.push(this.c.entity);
     // Like the real one: a placeholder picture until the first frame.
     const pv = document.createElement("video");

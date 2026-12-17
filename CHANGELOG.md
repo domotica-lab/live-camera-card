@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+
+- Nuova opzione per telecamera `stream`: il nome di uno stream di go2rtc. Con WebRTC Camera la card riproduce quello invece di chiedere il video tramite l'entità. Insieme a `preload` di go2rtc (versione 1.9.11 o successiva) le telecamere restano sempre collegate e il video parte quasi subito all'apertura.
+- Se lo stream indicato non esiste, la card passa da sola al lettore di Home Assistant.
+
 ## 1.7.15
 
 - Miniature su iPhone: niente più pulsante di pausa sulle immagini. La causa era WebRTC Camera: con la sua interfaccia spenta lascia accesi apposta i comandi del lettore del telefono, e li riaccende a ogni ricollegamento. Ora la card accende l'interfaccia di WebRTC Camera (che spegne quei comandi da sola) e la nasconde, visto che la card ha già i suoi pulsanti. Vale anche per il video grande.

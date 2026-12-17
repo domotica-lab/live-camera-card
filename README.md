@@ -121,6 +121,7 @@ angolo, LIVE va sopra.
 | `battery`, `connected`, `charging` | Sensori da usare se non vanno bene quelli trovati sul dispositivo. |
 | `thumbnail_entity` | Stream più leggero per la miniatura (es. `camera.tapo_c410_sd_stream`). Con `thumbnail_refresh: live` di solito è meglio lasciarlo vuoto: la miniatura usa lo stesso stream del video grande e toccandola il video passa sopra all'istante, senza riconnettere. |
 | `debug` | `true` mostra sotto la card un pannello di diagnosi: stato di ogni miniatura live e del video grande, errori di collegamento e perché un passaggio ha riaperto la connessione. |
+| `stream` | Nome di uno stream di go2rtc (es. `portone`), solo con WebRTC Camera: la card riproduce quello invece di chiedere il video tramite l'entità. Serve con uno stream che go2rtc tiene sempre collegato (`preload`), così il video parte subito. Se il nome è sbagliato, la card passa al lettore di Home Assistant. |
 | `live_thumbnail` | `true` / `false`: miniatura live o foto solo per questa telecamera, qualunque sia `thumbnail_refresh`. |
 | `talk` | `true`: pulsante 🎤 per parlare alla telecamera. Serve WebRTC Camera con una sorgente go2rtc che supporti l'audio di ritorno (es. Tapo) e la pagina in HTTPS. |
 
