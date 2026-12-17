@@ -22,7 +22,6 @@
  *       charging: binary_sensor.giardino_in_carica  # bolt next to the battery
  *       thumbnail_entity: camera.giardino_sd   # lighter stream for the thumbnail
  *       live_thumbnail: false                  # override thumbnail_refresh: live
- *       stream: giardino                       # go2rtc stream name (WebRTC Camera), e.g. one kept connected with `preload`
  *       talk: true                             # push-to-talk button (WebRTC)
  *       controls:                              # buttons on the video
  *         - light.giardino_faro
@@ -47,7 +46,7 @@
  *   mode: webrtc,mse           # WebRTC Camera modes, tried in order (default)
  */
 
-const VERSION = "1.8.0";
+const VERSION = "1.8.1";
 
 // A 1×1 transparent GIF: a video placeholder every browser can draw.
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -698,9 +697,6 @@ class LiveCameraCard extends HTMLElement {
           // moves that video up; a lighter stream only when set by hand.
           liveEntity: c.thumbnail_entity || null,
           liveThumb: c.live_thumbnail === true ? true : c.live_thumbnail === false ? false : null,
-          // A go2rtc stream name: WebRTC Camera plays that stream (e.g. one go2rtc
-          // keeps connected with `preload`) instead of asking by entity.
-          stream: typeof c.stream === "string" && c.stream.trim() ? c.stream.trim() : null,
           talk: c.talk === true,
           lastImage: found.lastImage,
           controls: (c.controls || [])
@@ -1239,17 +1235,11 @@ class LiveCameraCard extends HTMLElement {
     this._syncMinis();
   }
 
-  /** What WebRTC Camera plays: the camera's go2rtc stream if set, else its entity. */
-  _webrtcSource(entity) {
-    const cam = this._cameras().find((c) => c.entity === entity);
-    return cam && cam.stream ? { url: cam.stream } : { entity };
-  }
-
   _createMini(entity, audio = false) {
     if (this._usesWebrtc()) {
       const el = document.createElement("webrtc-camera");
       el.setConfig({
-        ...this._webrtcSource(entity),
+        entity,
         mode: this._config.mode || "webrtc,mse",
         media: audio ? "video,audio" : "video",
         muted: true,
@@ -1533,7 +1523,7 @@ class LiveCameraCard extends HTMLElement {
     if (this._usesWebrtc()) {
       const el = document.createElement("webrtc-camera");
       el.setConfig({
-        ...this._webrtcSource(entity),
+        entity,
         // WebRTC Camera tries the modes in order: WebRTC where the browser
         // supports it (e.g. iPhone), else MSE (e.g. some Android browsers).
         mode: this._config.mode || "webrtc,mse",

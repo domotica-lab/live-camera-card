@@ -213,22 +213,6 @@ await sleep(300);
 check("tapping a Tapo thumbnail: live at once, no new connection", await card((c) => c._active === "camera.tapo_hd_stream" &&
   c.shadowRoot.querySelector(".tag").textContent === "Live") && (await page.evaluate(() => window.OPENED)).length === 0);
 
-// A camera with `stream`: WebRTC Camera plays that go2rtc stream by name
-await mount({ cameras: [{ entity: "camera.portone", stream: "portone_g2r" }, "camera.giardino"], thumbnail_refresh: "live" }, 1500);
-check("stream: the go2rtc stream by name for the big video and the thumbnail", await card((c) => {
-  const big = c._player.c;
-  const mini = Object.values(c._minis)[0];
-  return big.url === "portone_g2r" && !big.entity && mini && mini.c.entity === "camera.giardino" &&
-    c._webrtcSource("camera.giardino").entity === "camera.giardino";
-}));
-await card((c) => c._play("camera.giardino"));
-await sleep(800);
-check("stream: its thumbnail plays the same go2rtc stream", await card((c) => {
-  const m = c._minis["camera.portone"];
-  return m && m.c.url === "portone_g2r" && !m.c.entity;
-}));
-await mount({ cameras: CAMS, thumbnail_refresh: "live" }, 2000);
-
 // The phone's own play/pause button never shows on a thumbnail
 check("WebRTC Camera with its UI on (it then turns the phone's controls off), hidden", await card((c) =>
   Object.values(c._minis).every((el) => el.c && el.c.ui === true && /\.ui[ ,{]/.test(el.c.style)) &&

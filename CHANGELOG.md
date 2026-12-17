@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1
+
+- Tolta l'opzione `stream` (stream di go2rtc per nome, pensata per il `preload`): la card torna a chiedere il video solo tramite l'entità, come nella 1.7.15.
+
 ## 1.8.0
 
 - Nuova opzione per telecamera `stream`: il nome di uno stream di go2rtc. Con WebRTC Camera la card riproduce quello invece di chiedere il video tramite l'entità. Insieme a `preload` di go2rtc (versione 1.9.11 o successiva) le telecamere restano sempre collegate e il video parte quasi subito all'apertura.
